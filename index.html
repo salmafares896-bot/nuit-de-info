@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Le Musée des Réussites de l'Humanité (2006 – 2046)</title>
+  <meta name="description" content="Un musée en 3D que l'on visite à la première personne : quarante ans de réussites humaines (2006 – 2046), une visite guidée, et des murs à démolir en casse-briques.">
+  <meta name="theme-color" content="#16130f">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%2316130f'/%3E%3Cpath d='M6 26h20M8 24V13M13 24V13M19 24V13M24 24V13M5 12l11-6 11 6z' fill='none' stroke='%23d8b56a' stroke-width='2' stroke-linejoin='round'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="css/style.css">
+  <script type="module" src="js/museum.js"></script>
+  <!-- Les modules importés sont chargés en parallèle, sans attendre museum.js. -->
+  <link rel="modulepreload" href="js/data.js">
+  <link rel="modulepreload" href="js/art.js">
+  <link rel="modulepreload" href="js/audio.js">
+  <link rel="modulepreload" href="js/breaker.js">
+  <link rel="modulepreload" href="js/textures.js">
+  <link rel="modulepreload" href="js/exhibits.js">
+  <link rel="modulepreload" href="js/maze.js">
+</head>
+<body>
+  <a class="skip-link" href="#planList">Aller au plan accessible des œuvres</a>
+
+  <!-- Écran de chargement : tout le musée est préparé avant la visite -->
+  <div class="loader" id="loader" role="dialog" aria-modal="true" aria-labelledby="loaderTitle">
+    <div class="loader-card">
+      <svg class="loader-mark" viewBox="0 0 32 32" aria-hidden="true" focusable="false"><path d="M6 26h20M8 24V13M13 24V13M19 24V13M24 24V13M5 12l11-6 11 6z"/></svg>
+      <h1 class="loader-title" id="loaderTitle">Musée des Réussites<small>2006 – 2046</small></h1>
+      <div class="loader-track" aria-hidden="true"><span id="loaderBar"></span></div>
+      <p class="loader-text" id="loaderText" aria-live="polite">Ouverture des portes</p>
+      <button type="button" class="btn btn--gold loader-go" id="loaderGo" hidden>Entrer</button>
+    </div>
+  </div>
+
+  <!-- ═════════════ BARRE DU HAUT ═════════════ -->
+  <header class="topbar" id="topbar">
+    <p class="brand">
+      <svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true" focusable="false"><path d="M6 26h20M8 24V13M13 24V13M19 24V13M24 24V13M5 12l11-6 11 6z"/></svg>
+      <span class="brand-name">Musée des Réussites <span class="brand-dates">2006 – 2046</span></span>
+    </p>
+    <p class="where" id="where" aria-live="polite"><span class="where-kicker" id="whereKicker">Vous êtes dans le</span> <strong id="whereName">Hall d'accueil</strong></p>
+    <nav class="actions" aria-label="Actions du musée">
+      <button type="button" class="btn" id="planBtn" aria-expanded="false" aria-controls="plan">Plan</button>
+      <button type="button" class="btn" id="tourBtn" aria-pressed="false">Visite guidée</button>
+      <button type="button" class="btn btn--danger" id="demoBtn">Démolir ce mur</button>
+      <button type="button" class="btn btn--gold" id="restoreBtn" hidden>Restaurer</button>
+      <button type="button" class="btn" id="a11yBtn" aria-expanded="false" aria-controls="a11y">Accessibilité</button>
+    </nav>
+  </header>
+
+  <!-- Menu d'accessibilité : jamais transformé en brique. -->
+  <div class="popover a11y" id="a11y" hidden role="group" aria-label="Options d'accessibilité">
+    <button type="button" class="btn btn--block" id="contrastBtn" aria-pressed="false">Contraste élevé</button>
+    <div class="text-size" role="group" aria-label="Taille du texte">
+      <button type="button" class="btn" id="textDown" aria-label="Réduire la taille du texte">A−</button>
+      <output id="textSizeValue" aria-live="polite">100 %</output>
+      <button type="button" class="btn" id="textUp" aria-label="Agrandir la taille du texte">A+</button>
+    </div>
+    <button type="button" class="btn btn--block" id="muteBtn" aria-pressed="false">Bruitages : activés</button>
+    <button type="button" class="btn btn--block" id="musicBtn" aria-pressed="true">Musique : activée</button>
+    <button type="button" class="btn btn--block" id="voiceBtn" aria-pressed="false">Audioguide vocal : coupé</button>
+    <button type="button" class="btn btn--block" id="motionBtn" aria-pressed="false">Caméra : fluide</button>
+    <p class="popover-note">Sons et musique sont synthétisés par le code (composition originale, sans fichier ni droits tiers). Si votre système demande moins d'animations, le balancement de marche et les secousses sont coupés ; « Caméra : instantanée » supprime aussi les mouvements de caméra.</p>
+  </div>
+
+  <!-- ═════════════ PLAN DU MUSÉE (navigation accessible) ═════════════ -->
+  <aside class="plan" id="plan" hidden aria-labelledby="planTitle">
+    <div class="plan-head">
+      <h2 id="planTitle">Plan du musée</h2>
+      <button type="button" class="btn btn--icon" id="planClose" aria-label="Fermer le plan">✕</button>
+    </div>
+    <p class="plan-help">Choisissez une salle ou une œuvre : vous y marchez directement.</p>
+    <div class="plan-list" id="planList" tabindex="-1"><!-- généré par museum.js --></div>
+  </aside>
+
+  <!-- ═════════════ LE MUSÉE EN 3D ═════════════ -->
+  <main class="viewport" id="viewport" aria-label="Couloir du musée en trois dimensions">
+    <div class="rig" id="rig"><!-- salles générées par museum.js --></div>
+    <noscript><p class="noscript">Ce musée a besoin de JavaScript pour ouvrir ses portes.</p></noscript>
+  </main>
+
+  <!-- Viseur, aide contextuelle et gestes de frappe en vue subjective -->
+  <div class="crosshair" id="crosshair" aria-hidden="true"></div>
+  <p class="ctx-hint" id="ctxHint" hidden aria-hidden="true"></p>
+  <div class="impact" id="impact" aria-hidden="true"><svg viewBox="-100 -100 200 200"><path class="impact-star" d="M0-92 18-38 70-62 42-14 96 6 40 22 58 76 8 42-14 94-24 38-78 60-44 12-96-8-40-24-64-74-14-38z"/><path class="impact-core" d="M0-46 10-18 38-28 20-2 46 12 16 14 20 40 0 22-14 44-12 14-40 20-20 0-42-16-14-14-20-40 0-20z"/><g class="impact-bits"><path d="M-70-20l-14-6M66 34l16 8M-30 70l-6 16M40-70l8-16M80-40l14-10M-86 40l-14 10"/></g></svg></div>
+  <div class="strike" id="strike" aria-hidden="true">
+    <!-- Poing droit vu de derrière : manche de blouson, poignet, doigts repliés, pouce. -->
+    <svg class="strike-fist" viewBox="0 0 220 300">
+      <defs>
+        <linearGradient id="gSkin" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#c98a5e"/><stop offset=".45" stop-color="#eab78c"/><stop offset="1" stop-color="#d49a6c"/></linearGradient>
+        <linearGradient id="gFing" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f3c79e"/><stop offset="1" stop-color="#d79e72"/></linearGradient>
+        <linearGradient id="gSleeve" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#1f2a40"/><stop offset=".5" stop-color="#34466a"/><stop offset="1" stop-color="#202b42"/></linearGradient>
+      </defs>
+      <path d="M40 300 58 196h112l14 104z" fill="url(#gSleeve)" stroke="#1a120a" stroke-width="5" stroke-linejoin="round"/>
+      <path d="M76 222q14 36 6 78M146 220q-8 40 2 80" fill="none" stroke="#17203a" stroke-width="4" stroke-linecap="round"/>
+      <path d="M54 192h120l4 26H50z" fill="#c9433a" stroke="#1a120a" stroke-width="5" stroke-linejoin="round"/>
+      <path d="M58 200h112" stroke="#e8786c" stroke-width="3" stroke-linecap="round"/>
+      <path d="M70 190q-6-40 2-70h86q10 32 0 70z" fill="url(#gSkin)" stroke="#1a120a" stroke-width="5" stroke-linejoin="round"/>
+      <path d="M44 108q-8-40 12-58l108-10q30 2 30 34l-4 46q-2 18-22 18H64q-18 0-20-30z" fill="url(#gSkin)" stroke="#1a120a" stroke-width="5" stroke-linejoin="round"/>
+      <g fill="url(#gFing)" stroke="#1a120a" stroke-width="5" stroke-linejoin="round">
+        <path d="M50 66q-2-34 22-34t24 30v18q0 16-23 16T50 82z"/>
+        <path d="M92 56q0-34 24-34t24 32v20q0 16-24 16T92 74z"/>
+        <path d="M136 58q2-30 24-30t22 30v18q0 14-22 14t-24-14z"/>
+        <path d="M176 70q4-22 18-20t14 24l-2 14q-2 12-16 12t-16-14z"/>
+      </g>
+      <g fill="none" stroke="#b97a50" stroke-width="3" stroke-linecap="round"><path d="M62 70q10 6 22 0M104 62q12 6 24 0M148 62q10 6 22 0M184 76q6 4 14 0"/></g>
+      <g fill="#fff" opacity=".55"><ellipse cx="70" cy="44" rx="9" ry="5"/><ellipse cx="113" cy="34" rx="9" ry="5"/><ellipse cx="157" cy="40" rx="8" ry="5"/><ellipse cx="192" cy="60" rx="5" ry="4"/></g>
+      <path d="M40 112q-10-26 18-34 40-6 70 8 14 10 4 22-10 10-28 6l-40-6q-14 0-24 4z" fill="#e2a77b" stroke="#1a120a" stroke-width="5" stroke-linejoin="round"/>
+      <path d="M58 92q30-4 56 6" fill="none" stroke="#f5cfab" stroke-width="4" stroke-linecap="round"/>
+      <path d="M82 150q36 8 76-4M96 128v18M126 126v20" fill="none" stroke="#b97a50" stroke-width="3" stroke-linecap="round"/>
+    </svg>
+    <!-- Semelle de basket vue de face au moment du coup de pied, jambe de jean derrière. -->
+    <svg class="strike-boot" viewBox="0 0 240 320">
+      <defs>
+        <linearGradient id="gJean" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#26406a"/><stop offset=".5" stop-color="#3d62a0"/><stop offset="1" stop-color="#27406a"/></linearGradient>
+        <linearGradient id="gSole" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f1ece0"/><stop offset="1" stop-color="#c9bfa8"/></linearGradient>
+        <linearGradient id="gRub" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5a4f45"/><stop offset="1" stop-color="#3a322b"/></linearGradient>
+      </defs>
+      <path d="M60 320 76 220h92l16 100z" fill="url(#gJean)" stroke="#1a120a" stroke-width="5" stroke-linejoin="round"/>
+      <path d="M96 236v84M146 236v84" stroke="#c99a4a" stroke-width="2" stroke-dasharray="6 5"/>
+      <path d="M72 214h100l4 18H68z" fill="#2e4d80" stroke="#1a120a" stroke-width="5" stroke-linejoin="round"/>
+      <path d="M58 52q6-48 62-48t62 48l8 120q2 50-70 56-72-6-70-56z" fill="#d23c2e" stroke="#1a120a" stroke-width="5" stroke-linejoin="round"/>
+      <path d="M70 60q4-42 50-42t50 42l6 108q0 40-56 46-56-6-56-46z" fill="url(#gSole)" stroke="#1a120a" stroke-width="5" stroke-linejoin="round"/>
+      <path d="M80 66q4-34 40-34t40 34l2 40H78z" fill="url(#gRub)" stroke="#1a120a" stroke-width="4" stroke-linejoin="round"/>
+      <path d="M86 140h68l-2 30q-4 28-32 32-28-4-32-32z" fill="url(#gRub)" stroke="#1a120a" stroke-width="4" stroke-linejoin="round"/>
+      <g fill="none" stroke="#2a221c" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M88 52l8 8 8-8 8 8 8-8 8 8 8-8 8 8 8-8"/><path d="M84 72l9 8 9-8 9 8 9-8 9 8 9-8 9 8 9-8"/><path d="M84 92l9 8 9-8 9 8 9-8 9 8 9-8 9 8 9-8"/>
+        <path d="M94 156l9 7 9-7 9 7 9-7 9 7 9-7"/><path d="M98 176l8 7 8-7 8 7 8-7 8 7 8-7"/>
+      </g>
+      <circle cx="120" cy="124" r="11" fill="#d23c2e" stroke="#1a120a" stroke-width="4"/>
+      <path d="M114 124l5 5 8-10" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M78 34q14-20 42-22" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" opacity=".6"/>
+    </svg>
+    <!-- Traits de vitesse au moment du contact -->
+    <svg class="strike-lines" viewBox="-100 -100 200 200"><g stroke="#fff" stroke-linecap="round"><path d="M0-96V-70M68-68 50-50M96 0H70M68 68 50 50M0 96V70M-68 68-50 50M-96 0H-70M-68-68-50-50" stroke-width="5"/><path d="M36-90 28-66M90-36 66-28M90 36 66 28M36 90 28 66M-36 90-28 66M-90 36-66 28M-90-36-66-28M-36-90-28-66" stroke-width="3" opacity=".7"/></g></svg>
+  </div>
+
+  <!-- Cartel agrandi de l'œuvre regardée -->
+  <aside class="panel" id="panel" hidden aria-labelledby="panelTitle">
+    <p class="panel-meta"><span class="tag" id="panelYear">2015</span> <span class="tag tag--kind" id="panelKind">Fait historique</span> <span class="tag tag--eph" id="panelEph" hidden>Expo éphémère</span></p>
+    <h2 class="panel-title" id="panelTitle">Titre</h2>
+    <p class="panel-room" id="panelRoom"></p>
+    <p class="panel-text" id="panelText"></p>
+    <p class="panel-state" id="panelState" hidden></p>
+    <div class="panel-actions">
+      <button type="button" class="btn btn--danger" id="panelEnter" hidden>Entrer dans le tableau</button>
+      <button type="button" class="btn btn--gold" id="panelListen">Écouter Axel</button>
+      <button type="button" class="btn" id="panelPrev" aria-label="Œuvre précédente">◀</button>
+      <button type="button" class="btn" id="panelNext" aria-label="Œuvre suivante">▶</button>
+      <button type="button" class="btn" id="panelBack">Reculer <kbd>Échap</kbd></button>
+    </div>
+  </aside>
+
+  <!-- Axel, le guide du musée -->
+  <section class="guide" id="guide" aria-labelledby="guideName">
+    <svg class="curator" id="curator" viewBox="0 0 80 96" aria-hidden="true" focusable="false">
+      <defs>
+        <linearGradient id="axSkin" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#d9a57c"/><stop offset=".5" stop-color="#f0c49c"/><stop offset="1" stop-color="#d59f75"/></linearGradient>
+        <linearGradient id="axJacket" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#243049"/><stop offset=".5" stop-color="#34456a"/><stop offset="1" stop-color="#232f47"/></linearGradient>
+      </defs>
+      <path d="M8 96c0-20 10-30 32-30s32 10 32 30z" fill="url(#axJacket)" stroke="#1a120a" stroke-width="1.6"/>
+      <path d="M31 67l9 12 9-12-3-2h-12z" fill="#efe9dc" stroke="#1a120a" stroke-width="1.2"/>
+      <path d="M31 67l-6 6 9 13 6-7zM49 67l6 6-9 13-6-7z" fill="#2b3957" stroke="#1a120a" stroke-width="1.2" stroke-linejoin="round"/>
+      <path d="M34 70q6 14 6 26M46 70q-6 14-6 26" fill="none" stroke="#c9433a" stroke-width="1.6"/>
+      <rect x="49" y="80" width="13" height="8" rx="1" fill="#f6f0e2" stroke="#1a120a" stroke-width="1"/>
+      <path d="M51 83h9M51 85.5h6" stroke="#8a6a33" stroke-width="1"/>
+      <path d="M34 56h12v12q-6 4-12 0z" fill="#d49a70" stroke="#1a120a" stroke-width="1.2"/>
+      <path d="M20 36c0-14 8-22 20-22s20 8 20 22c0 13-8 23-20 23s-20-10-20-23z" fill="url(#axSkin)" stroke="#1a120a" stroke-width="1.6"/>
+      <ellipse cx="20" cy="38" rx="3" ry="5" fill="#e0ad84" stroke="#1a120a" stroke-width="1.2"/>
+      <ellipse cx="60" cy="38" rx="3" ry="5" fill="#e0ad84" stroke="#1a120a" stroke-width="1.2"/>
+      <path d="M24 46q16 18 32 0q-1 12-16 13-15-1-16-13z" fill="#5b3a22" opacity=".28"/>
+      <path d="M19 32c-2-14 6-24 19-24 10 0 13 4 16 2 4 2 8 8 7 20-3-5-6-8-12-9-7 4-18 3-24-1-3 3-5 7-6 12z" fill="#4a2c18" stroke="#1a120a" stroke-width="1.6" stroke-linejoin="round"/>
+      <path d="M30 13q8-4 18 0" fill="none" stroke="#7a4d2e" stroke-width="2" stroke-linecap="round"/>
+      <path d="M26 31q4-3 9-1M45 30q5-2 9 1" fill="none" stroke="#3a2212" stroke-width="2.2" stroke-linecap="round"/>
+      <g class="cur-eyes"><ellipse cx="31" cy="36" rx="2.2" ry="2.6" fill="#1c1610"/><ellipse cx="49" cy="36" rx="2.2" ry="2.6" fill="#1c1610"/><circle cx="31.8" cy="35.2" r=".8" fill="#fff"/><circle cx="49.8" cy="35.2" r=".8" fill="#fff"/></g>
+      <path d="M40 38q-2 6 0 7.5q2 .5 3-.5" fill="none" stroke="#b97a50" stroke-width="1.4" stroke-linecap="round"/>
+      <ellipse cx="40" cy="50" rx="5" ry="1.6" class="cur-mouth"/>
+      <path d="M34 49q6 3 12 0" fill="none" stroke="#7a3a2a" stroke-width="1.2" stroke-linecap="round"/>
+    </svg>
+    <div class="guide-body">
+      <h2 class="guide-name" id="guideName">Axel <span>guide du musée</span></h2>
+      <p class="bubble" id="bubble" aria-live="polite">Chargement…</p>
+      <div class="tour" id="tour" hidden>
+        <div class="tour-bar" aria-hidden="true"><span id="tourBar"></span></div>
+        <div class="tour-buttons">
+          <button type="button" class="btn btn--sm" id="tourPrev">◀ Précédent</button>
+          <button type="button" class="btn btn--sm btn--gold" id="tourNext">Suivant ▶</button>
+          <button type="button" class="btn btn--sm" id="tourAuto" aria-pressed="false">Lecture auto</button>
+          <button type="button" class="btn btn--sm" id="tourEnd">Terminer</button>
+        </div>
+        <p class="tour-step" id="tourStep"></p>
+      </div>
+    </div>
+    <button type="button" class="btn btn--icon guide-toggle" id="guideToggle" aria-expanded="true" aria-label="Replier l'audioguide">–</button>
+  </section>
+
+  <!-- Commandes de marche (souris, tactile) -->
+  <div class="walkpad" id="walkpad" role="group" aria-label="Se déplacer dans le musée">
+    <button type="button" class="pad" data-move="left" aria-label="Regarder à gauche">◀</button>
+    <button type="button" class="pad" data-move="fwd" aria-label="Avancer">▲</button>
+    <button type="button" class="pad" data-move="back" aria-label="Reculer">▼</button>
+    <button type="button" class="pad" data-move="right" aria-label="Regarder à droite">▶</button>
+    <button type="button" class="pad pad--turn" data-move="turn" aria-label="Faire demi-tour">Demi-tour<kbd aria-hidden="true">X</kbd></button>
+    <div class="pad-strikes">
+      <button type="button" class="pad pad--strike" data-strike="punch" aria-label="Coup de poing dans la vitrine la plus proche (touche F)">Poing<kbd aria-hidden="true">F</kbd></button>
+      <button type="button" class="pad pad--strike" data-strike="kick" aria-label="Coup de pied dans la vitrine la plus proche (touche G)">Pied<kbd aria-hidden="true">G</kbd></button>
+    </div>
+    <button type="button" class="pad pad--jump" data-move="jump" aria-label="Sauter (touche Espace)">Sauter<kbd aria-hidden="true">Espace</kbd></button>
+    <p class="walk-hint" aria-hidden="true">ZQSD / flèches · Maj courir · Espace sauter · X demi-tour · F poing · G pied</p>
+  </div>
+
+  <!-- Mini-plan : position du visiteur -->
+  <nav class="minimap" id="minimap" aria-label="Mini-plan : aller directement à une salle"><!-- généré --></nav>
+
+  <!-- Moniteur RAM : exclu des briques, toujours visible des examinateurs -->
+  <div class="ram" id="ram" role="status" aria-live="off" title="Mémoire du tas JavaScript (performance.memory)">
+    <span class="ram-dot" aria-hidden="true"></span>
+    <span class="ram-value" id="ramValue">RAM : mesure…</span>
+    <span class="ram-bar" aria-hidden="true"><span id="ramBar"></span></span>
+  </div>
+
+  <!-- ═════════════ MODE DÉMOLITION ═════════════ -->
+  <canvas id="playfield" aria-hidden="true"></canvas>
+
+  <!-- La raquette : le cordon de sécurité du musée -->
+  <div class="rope" id="rope" hidden aria-hidden="true">
+    <span class="post post--l"></span>
+    <svg class="rope-svg" viewBox="0 0 100 20" preserveAspectRatio="none" focusable="false"><path d="M0 4 Q50 22 100 4"/></svg>
+    <span class="post post--r"></span>
+  </div>
+
+  <section class="hud" id="hud" hidden aria-label="Tableau de bord du Mode Démolition">
+    <p class="hud-wall" id="hudWall">Mur 1 / 10</p>
+    <dl class="hud-stats">
+      <div><dt>Score</dt><dd id="hudScore">0</dd></div>
+      <div><dt>Combo</dt><dd id="hudCombo">×1</dd></div>
+      <div><dt>Briques</dt><dd id="hudLeft">0</dd></div>
+      <div><dt>Record</dt><dd id="hudBest">0</dd></div>
+    </dl>
+    <p class="hud-power" id="hudPower"></p>
+    <div class="hud-actions">
+      <button type="button" class="btn btn--sm" id="hudPause" aria-pressed="false">Pause</button>
+      <button type="button" class="btn btn--sm btn--gold" id="hudRestore">Restaurer</button>
+      <button type="button" class="btn btn--sm" id="hudQuit">Quitter</button>
+    </div>
+  </section>
+  <p class="hud-help" id="hudHelp" hidden>← → ou Q D · souris ou doigt · <kbd>Espace</kbd> lancer · <kbd>P</kbd> pause · <kbd>Échap</kbd> revenir à la visite · les dégâts restent !</p>
+
+  <div class="game-msg" id="gameMsg" hidden role="dialog" aria-modal="false" aria-labelledby="gameMsgTitle" aria-describedby="gameMsgText">
+    <h2 id="gameMsgTitle">Pause</h2>
+    <p id="gameMsgText"></p>
+    <div class="game-msg-actions">
+      <button type="button" class="btn btn--gold" id="msgPrimary">Reprendre</button>
+      <button type="button" class="btn" id="msgRestore">Restaurer la ligne temporelle</button>
+      <button type="button" class="btn" id="msgQuit">Retourner à la visite</button>
+    </div>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite" aria-atomic="true">
+    <strong id="toastTitle"></strong>
+    <span id="toastText"></span>
+  </div>
+
+  <p class="sr-only" id="srLive" aria-live="polite" aria-atomic="true"></p>
+</body>
+</html>
