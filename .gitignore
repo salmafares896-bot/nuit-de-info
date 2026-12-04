@@ -2,6 +2,7 @@
 .DS_Store
 Thumbs.db
 desktop.ini
+$RECYCLE.BIN/
 
 # Éditeurs
 .vscode/
@@ -9,8 +10,15 @@ desktop.ini
 *.swp
 *~
 
-# Réglages locaux de Claude Code
-.claude/settings.local.json
+# Claude Code (réglages et configuration locale de l'aperçu)
+.claude/
+
+# Graphe de connaissances généré par graphify (reconstruit avec /graphify)
+graphify-out/
+
+# Python (serveur local : python -m http.server)
+__pycache__/
+*.pyc
 
 # Dépendances et sorties éventuelles
 node_modules/
@@ -18,6 +26,11 @@ dist/
 *.log
 npm-debug.log*
 
-# Environnement
+# Environnement et secrets
 .env
 .env.*
+
+# Fichiers temporaires
+*.tmp
+*.bak
+zz-*.html

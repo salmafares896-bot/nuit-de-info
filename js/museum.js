@@ -23,6 +23,7 @@ import { initTextures } from './textures.js';
 import { podiumHTML, PODIUM_ARTS, POD_DIM } from './exhibits.js';
 import { audio } from './audio.js';
 import { createBreaker } from './breaker.js';
+import { createGLView } from './glview.js';
 
 const $ = (id) => document.getElementById(id);
 const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -90,7 +91,7 @@ SEGMENTS.forEach((seg, s) => {
   for (const side of ['L', 'R']) {
     const friezes = seg.kind === 'lobby'
       ? (side === 'L' ? LOBBY.friezeLeft : LOBBY.friezeRight)
-      : (side === 'L' ? [`SALLE ${seg.num}`, seg.short.toUpperCase()] : splitWords(seg.room.motto));
+      : (seg.room.friezes ? seg.room.friezes.slice(side === 'L' ? 0 : 2) : side === 'L' ? [`SALLE ${seg.num}`, seg.short.toUpperCase()] : splitWords(seg.room.motto));
     for (let k = 0; k < 2; k++) {
       const B = seg.L / 2;
       BAYS.push({ seg: s, side, k, B, f0: k * B, zc: seg.z0 - (k + 0.5) * B, frieze: friezes[k], el: null, items: [], vista: null, rubble: null });
@@ -107,7 +108,8 @@ const ITEMS = [];
  *  entre deux tableaux du mur voisin : en allant d'un tableau à l'autre, on ne la traverse jamais. */
 const POD_X = 520;           // distance des rangées de vitrines à l'axe de la salle
 const POD_R = 165;           // rayon que la caméra ne traverse pas
-const POD_FAR = 1700;        // au-delà, la vitrine passe en version allégée (objet aplati, sans verre)
+const POD_OFF = 3200;        // au-delà, la vitrine n'est plus dessinée (trop petite pour être lue)
+const POD_FAR = 1100;        // au-delà, la vitrine passe en version allégée (objet aplati, sans verre)
 function placePodiums(s, list) {
   const seg = SEGMENTS[s];
   list.forEach((src, i) => {
@@ -304,11 +306,42 @@ function segmentHTML(seg, s) {
   const W = 2 * seg.hw, T = 720;
   const flat = (cls, w, h, tf, extra = '') => `<div class="${cls}" style="left:${-w / 2}px;top:${-h / 2}px;width:${w}px;height:${h}px;transform:${tf}${extra}"></div>`;
   html += flat('floor-base', W, seg.L, `translate3d(0,${HALF_H}px,${zc}px) rotateX(90deg)`);
-  html += flat('ceiling', W, seg.L, `translate3d(0,${CEIL_Y}px,${zc}px) rotateX(-90deg)`);
-  // Poutres tous les 800 px, une verrière entre deux poutres.
-  for (let d = 300; d < seg.L; d += 800) {
-    html += flat('ceil-beam', W, 60, `translate3d(0,${CEIL_Y + 2}px,${seg.z0 - d}px) rotateX(-90deg)`);
-    if (d + 800 < seg.L) html += flat('ceil-light', W - 900, 300, `translate3d(0,${CEIL_Y + 1}px,${seg.z0 - d - 400}px) rotateX(-90deg)`);
+  // Plafond découpé en dalles de ≤ 700 px : un seul grand plan dépassait la limite de taille
+  // des calques du navigateur et clignotait / disparaissait pendant la marche.
+  for (let x0 = 0; x0 < W; x0 += 700) {
+    for (let d0 = 0; d0 < seg.L; d0 += 700) {
+      const w = Math.min(700, W - x0), h = Math.min(700, seg.L - d0);
+      html += flat('ceiling', w + 4, h + 4, `translate3d(${-seg.hw + x0 + w / 2}px,${CEIL_Y}px,${seg.z0 - d0 - h / 2}px) rotateX(-90deg)`);
+    }
+  }
+  // Plafond à caissons : poutres de bois en relief (dessous + deux flancs), en travers tous
+  // les 800 px et en long à un tiers de chaque côté. Au cœur de chaque caisson, un plafonnier
+  // rond (vasque lumineuse cerclée de laiton) et le halo qu'il pose sur l'enduit.
+  const BD = 44, BW = 56;                  // retombée et largeur des poutres
+  const beamX = [-W / 6, W / 6];
+  const zs = [];
+  for (let d = 300; d < seg.L; d += 800) zs.push(d);
+  for (const d of zs) {
+    const z = seg.z0 - d;
+    html += flat('ceil-beam', W, BW, `translate3d(0,${CEIL_Y + BD}px,${z}px) rotateX(-90deg)`);
+    html += flat('ceil-beam-side', W, BD, `translate3d(0,${CEIL_Y + BD / 2}px,${z + BW / 2}px)`);
+    html += flat('ceil-beam-side', W, BD, `translate3d(0,${CEIL_Y + BD / 2}px,${z - BW / 2}px) rotateY(180deg)`);
+  }
+  for (const x of beamX) {
+    html += flat('ceil-beam', BW, seg.L, `translate3d(${x}px,${CEIL_Y + BD - 0.5}px,${zc}px) rotateX(-90deg)`);
+    html += flat('ceil-beam-side ceil-beam-side--long', seg.L, BD, `translate3d(${x + BW / 2}px,${CEIL_Y + BD / 2}px,${zc}px) rotateY(90deg)`);
+    html += flat('ceil-beam-side ceil-beam-side--long', seg.L, BD, `translate3d(${x - BW / 2}px,${CEIL_Y + BD / 2}px,${zc}px) rotateY(-90deg)`);
+  }
+  // Un plafonnier au centre de chaque caisson (entre deux poutres transversales).
+  const bounds = [0, ...zs, seg.L];
+  for (let i = 0; i < bounds.length - 1; i++) {
+    const a = bounds[i], b = bounds[i + 1];
+    if (b - a < 500) continue;
+    const z = seg.z0 - (a + b) / 2;
+    for (const x of [-W / 3, 0, W / 3]) {
+      html += flat('ceil-glow', 620, 620, `translate3d(${x}px,${CEIL_Y + 1}px,${z}px) rotateX(-90deg)`);
+      html += flat('ceil-lamp', 150, 150, `translate3d(${x}px,${CEIL_Y + 6}px,${z}px) rotateX(-90deg)`);
+    }
   }
   for (let x0 = 0; x0 < W; x0 += T) {
     for (let d0 = 0; d0 < seg.L; d0 += T) {
@@ -398,6 +431,9 @@ function buildPlan() {
 /* ═══════════════════════ 3. Caméra : ressort amorti ═══════════════════════ */
 
 const cam = { x: 0, y: 0, z: START_Z, yaw: 0 };
+/** Inclinaison de la tête (°) : positif = regarder vers le haut. Limitée à ±60°. */
+let pitch = 0;
+const setPitch = (p) => { pitch = Math.max(-60, Math.min(60, p)); };
 const tgt = { x: 0, y: 0, z: START_Z, yaw: 0 };
 const vel = { x: 0, y: 0, z: 0, yaw: 0 };
 const SMOOTH = { x: 0.32, y: 0.32, z: 0.3, yaw: 0.26 };   // temps de lissage (s)
@@ -505,8 +541,15 @@ function applyCamera(bobY) {
   const x = cam.x + Math.sin(a) * impulse.f;
   const z = cam.z - Math.cos(a) * impulse.f;
   const roll = impulse.r ? `rotateZ(${impulse.r.toFixed(2)}deg) ` : '';
-  rig.style.transform = `translateZ(${P}px) ${roll}rotateY(${cam.yaw.toFixed(3)}deg) translate3d(${(-x).toFixed(2)}px,${(-cam.y - bobY + jump.y).toFixed(2)}px,${(-z).toFixed(2)}px)`;
+  const tf = `${roll}rotateX(${pitch.toFixed(2)}deg) rotateY(${cam.yaw.toFixed(3)}deg) translate3d(${(-x).toFixed(2)}px,${(-cam.y - bobY + jump.y).toFixed(2)}px,${(-z).toFixed(2)}px)`;
+  // Le DOM suit toujours la caméra (clics et focus clavier) ; en mode WebGL il est invisible.
+  rig.style.transform = `translateZ(${P}px) ${tf}`;
+  if (glOn()) glv.render(tf, P);
 }
+
+/* Rendu WebGL (glview.js) : actif si le navigateur le permet, sinon le rendu CSS 3D d'origine. */
+let glv = null;
+const glOn = () => glv !== null && glv.mode === 'gl';
 
 function kick() {
   if (raf) return;
@@ -572,7 +615,8 @@ function tick(now) {
     damp('z', tgt.z, dt, m);
     damp('x', tgt.x * (1 - w), dt, m);
     damp('y', tgt.y * (1 - w), dt);
-    if (turnDir && manual) { cam.yaw = tgt.yaw; vel.yaw = 0; }   // la tête suit la touche, sans inertie
+    // La tête suit la touche ou la souris (visée R) directement : ni inertie, ni glissade.
+    if ((turnDir || mouseLook) && manual) { cam.yaw = tgt.yaw; vel.yaw = 0; }
     else damp('yaw', tgt.yaw + (travelYaw - tgt.yaw) * w, dt, m);
   }
 
@@ -678,15 +722,21 @@ function cull() {
 let floorTiles = [];
 let floorCell = '';
 function updateFloorTiles(force) {
-  const cell = `${Math.round(cam.x / 360)},${Math.round(cam.z / 360)},${curSeg}`;
+  // La case dépend aussi de l'orientation (pas de 30°) : on recalcule quand on tourne la tête.
+  const cell = `${Math.round(cam.x / 360)},${Math.round(cam.z / 360)},${curSeg},${Math.round(cam.yaw / 30)}`;
   if (!force && cell === floorCell) return;
   floorCell = cell;
   if (curSeg >= 0) cull();   // la salle voisine apparaît quand on approche de la porte
+  if (glv) return;           // WebGL : sol d'un seul tenant, vitrines toujours complètes
   const R2 = 1700 * 1700;
+  // Direction du regard : ce qui est nettement derrière le visiteur n'est pas dessiné du tout
+  // (le navigateur ne fait aucun « frustum culling » en CSS 3D : chaque plan coûte, même hors champ).
+  const fx = Math.sin(cam.yaw * DEG), fz = -Math.cos(cam.yaw * DEG);
+  const behind = (dx, dz, d, minD) => d > minD && (dx * fx + dz * fz) < -0.4 * d;
   for (const t of floorTiles) {
     const dx = t.cx - cam.x, dz = t.cz - cam.z;
     const d2 = dx * dx + dz * dz;
-    const near = d2 < R2;
+    const near = d2 < R2 && !behind(dx, dz, Math.sqrt(d2), 1100);
     if (t.el.hidden === near) t.el.hidden = !near;
     // Fondu vers l'aplat lointain (même teinte moyenne) : la limite du parquet ne se voit pas.
     const op = near ? String(Math.round(10 * (1 - smoothstep(1050, 1700, Math.sqrt(d2)))) / 10) : '';
@@ -699,8 +749,13 @@ function updateFloorTiles(force) {
     const el = frames[p.idx];
     if (!el) continue;
     const dx = p.px - cam.x, dz = p.z - cam.z;
-    const far = dx * dx + dz * dz > F2 && state.focus !== p.idx;
+    const d2 = dx * dx + dz * dz;
+    const focused = state.focus === p.idx;
+    const far = d2 > F2 && !focused;
+    // Vitrine derrière soi ou au bout d'une longue salle : retirée du rendu (≈ 50 faces 3D de moins chacune).
+    const off = !focused && demoBay < 0 && (d2 > POD_OFF * POD_OFF || behind(dx, dz, Math.sqrt(d2), 700));
     if (el.classList.contains('is-far') !== far) el.classList.toggle('is-far', far);
+    if (el.classList.contains('is-off') !== off) el.classList.toggle('is-off', off);
   }
 }
 
@@ -854,10 +909,17 @@ function swing(kind) {
 }
 
 /** Contact : éclair d'impact au centre de l'écran et secousse de la scène. */
+const IMPACT_WORDS = { punch: ['POW !', 'PAF !', 'BIM !', 'VLAN !'], kick: ['BAM !', 'BOUM !', 'KRAK !'] };
 function impactFx(kind) {
   const fx = $('impact');
   fx.classList.remove('is-on', 'is-big');
   void fx.offsetWidth;
+  // Onomatopée et inclinaison au hasard : deux coups de suite ne se ressemblent pas.
+  const words = kind === 'kick' ? IMPACT_WORDS.kick : IMPACT_WORDS.punch;
+  const word = words[Math.floor(Math.random() * words.length)];
+  $('impactWord').textContent = word;
+  $('impactWord').previousElementSibling.textContent = word;   // ombre portée de l'onomatopée
+  fx.style.setProperty('--tilt', `${(Math.random() * 30 - 15).toFixed(1)}deg`);
   fx.classList.add('is-on');
   if (kind === 'kick') fx.classList.add('is-big');
   if (!reducedMotion.matches) {
@@ -1224,6 +1286,7 @@ function setContrast(on, persist = true) {
   document.documentElement.classList.toggle('hc', on);
   $('contrastBtn').setAttribute('aria-pressed', String(on));
   if (persist) store.set('musee.hc', on);
+  if (glv && !booting) glv.rebake(SEGMENTS.map((_, i) => i));
 }
 
 function setTextStep(step) {
@@ -1346,6 +1409,7 @@ function ensureVista(i) {
   const hw = hwOf(bay.seg);
   const x = bay.side === 'L' ? -hw - 220 : hw + 220;
   const w = bay.B + 520;
+  v.classList.add('vista--side');
   v.style.cssText = `width:${w}px;left:${-w / 2}px;transform:translate3d(${x}px,-40px,${bay.zc}px) rotateY(${bay.side === 'L' ? 90 : -90}deg)`;
   v.innerHTML = vista2046(i * 530, w);
   segEls[bay.seg].appendChild(v);
@@ -1391,20 +1455,40 @@ function clearDamage() {
   document.querySelectorAll('.frame.is-gone').forEach((el) => el.classList.remove('is-gone'));
   gateOpen.fill(0);
   clearPodiums();
+  if (glv && demoBay < 0) glv.rebake(SEGMENTS.map((_, k) => k));
+  else if (glv) rebakeAllOnExit = true;
   syncRestore();
   updateHint(true);
   if (state.focus >= 0) showPanel(ITEMS[state.focus]);
 }
 
-/** Place la caméra loin, face à la travée entière, en laissant le bas de l'écran pour jouer. */
+/**
+ * Cadrage du Mode Démolition : la caméra se place face à la travée, parfaitement de face
+ * (les briques sont lues comme des rectangles à l'écran), sous la barre du jeu.
+ *  - Écran large : tout le mur est visible, aussi grand que possible (94 % de la largeur,
+ *    au plus 56 % de la hauteur pour garder de l'élan à la balle).
+ *  - Écran haut (téléphone) : le mur entier y serait minuscule ; on s'approche pour qu'il
+ *    occupe au moins 27 % de la hauteur, quitte à n'en jouer que la partie centrale.
+ * La caméra reste toujours à l'intérieur de la salle (jamais derrière le mur d'en face).
+ */
 function bayView(i) {
   const bay = BAYS[i];
   const vw = window.innerWidth;
   const vh = window.innerHeight;
-  const top = vw < 700 ? 112 : 78;
-  const d = Math.max(bay.B * P / (0.92 * vw), 2 * HALF_H * P / (0.6 * vh));
-  const s = P / d;
-  const y = -HALF_H - (top - vh / 2) / s;
+  const hudEl = $('hud');
+  const top = (hudEl && !hudEl.hidden ? hudEl.getBoundingClientRect().bottom : (vw < 700 ? 112 : 78)) + 14;
+  const portrait = vh > vw * 1.05;
+  // Le regard reste horizontal et à mi-hauteur du mur (y = 0) : l'œil reste dans la salle.
+  // Le mur est donc centré sur l'horizon, aussi grand que possible entre la barre du jeu
+  // et le bas de l'écran (marges symétriques). En portrait, il peut déborder sur les côtés
+  // (les pierres hors champ sont ignorées par le jeu) pour rester lisible.
+  const sH = Math.max(0.2, vh - 2 * top) / (2 * HALF_H);
+  const sW = 0.94 * vw / bay.B;
+  const s = portrait ? Math.max(sW, Math.min(sH, 0.3 * vh / (2 * HALF_H))) : Math.min(sH, sW);
+  const seg = SEGMENTS[bay.seg];
+  const dMax = bay.kind === 'door' ? seg.L - 300 : 2 * seg.hw - 160;
+  const d = Math.min(P / s, dMax);
+  const y = 0;
   if (bay.kind === 'door') return bay.side === 'F' ? { x: 0, y, z: bay.zc + d, yaw: 0 } : { x: 0, y, z: bay.zc - d, yaw: 180 };
   const hw = hwOf(bay.seg);
   return bay.side === 'R' ? { x: hw - d, y, z: bay.zc, yaw: 90 } : { x: -hw + d, y, z: bay.zc, yaw: -90 };
@@ -1519,11 +1603,17 @@ function onBreach(i) {
 function frameBay(i, cb) {
   if (state.tour.active) endTour(true);
   releaseFocus();
+  toggleMouseLook(false);
+  setPitch(0);                 // le mur se cadre de face : regard horizontal
   togglePopover('planBtn', 'plan', false);
   togglePopover('a11yBtn', 'a11y', false);
   const bay = BAYS[i];
   const jump = segmentAt(cam.z) !== bay.seg;
   demoBay = i;
+  // Les pierres du casse-briques sont de vrais éléments HTML : seul le mur en jeu (et ce qui
+  // se trouve derrière : vue sur 2046, gravats, l'autre face d'un mur de porte) est affiché en
+  // HTML, par-dessus le rendu WebGL qui continue de dessiner le reste. Aucun à-coup.
+  if (glv) glv.setOverlay(overlayOf(i), [bay.seg]);
   document.body.classList.add('is-playing');
   BAYS.forEach((b, k) => b.el.classList.toggle('is-active', k === i));
   segEls.forEach((el) => el.classList.remove('is-demo', 'demo-L', 'demo-R', 'demo-F', 'demo-B'));
@@ -1535,6 +1625,18 @@ function frameBay(i, cb) {
   moveTo(view, cb);
 }
 
+/** Ce qui doit rester en HTML pendant une partie sur la travée i. */
+function overlayOf(i) {
+  const bay = BAYS[i];
+  const list = [bay.el, bay.vista, bay.rubble];
+  if (bay.kind === 'door') {
+    const tw = BAYS[bay.twin];
+    list.push(tw.el, tw.vista, tw.rubble);
+  }
+  return list.filter(Boolean);
+}
+let rebakeAllOnExit = false;   // « Restaurer » pendant une partie : tout le musée sera recuit à la sortie
+
 function exitBay(i) {
   const bay = BAYS[i];
   demoBay = -1;
@@ -1544,6 +1646,14 @@ function exitBay(i) {
   curSeg = -1;
   if (bay.kind === 'door') moveTo({ z: bay.zc + (bay.side === 'F' ? 520 : -520), yaw: bay.side === 'F' ? 0 : 180 });
   else moveTo({ z: bay.zc, yaw: bay.side === 'L' ? -90 : 90 });
+  if (glv) {
+    const segs = [bay.seg];
+    if (bay.kind === 'door') segs.push(BAYS[bay.twin].seg);
+    const all = rebakeAllOnExit;
+    rebakeAllOnExit = false;
+    // Le mur reste affiché en HTML pendant la recuisson, puis WebGL le reprend : pas de trou.
+    glv.rebake(all ? SEGMENTS.map((_, k) => k) : segs).then(() => { if (demoBay < 0) { glv.setOverlay(null); applyCamera(0); } });
+  }
   const dmg = bayDamage[i];
   if (dmg > 0) {
     say(dmg >= 1
@@ -1621,6 +1731,7 @@ function onKeyDown(e) {
   const inMenu = e.target.closest && e.target.closest('.plan, .popover');
   const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
   if (k === 'Escape') {
+    if (mouseLook) { setMouseLook(false); return; }
     if (!$('a11y').hidden) { togglePopover('a11yBtn', 'a11y', false); $('a11yBtn').focus(); return; }
     if (!$('plan').hidden) { togglePopover('planBtn', 'plan', false); $('planBtn').focus(); return; }
     stepBack();
@@ -1633,6 +1744,10 @@ function onKeyDown(e) {
     case 'ArrowLeft': case 'q': case 'a': e.preventDefault(); startTurn(-1); break;
     case 'ArrowRight': case 'd': e.preventDefault(); startTurn(1); break;
     case 'x': case 'u': e.preventDefault(); uTurn(); break;
+    case 'r': e.preventDefault(); toggleMouseLook(); break;
+    case 'PageUp': case 'v': e.preventDefault(); setPitch(pitch + (k === 'v' ? -15 : 15)); applyCamera(0); kick(); break;
+    case 'PageDown': e.preventDefault(); setPitch(pitch - 15); applyCamera(0); kick(); break;
+    case 'c': case 'Home': e.preventDefault(); setPitch(0); applyCamera(0); kick(); break;
     case 'f': e.preventDefault(); strike('punch'); break;
     case 'g': e.preventDefault(); strike('kick'); break;
     case ' ':
@@ -1650,8 +1765,74 @@ function onKeyUp(e) {
   if ((turnDir === -1 && (k === 'ArrowLeft' || k === 'q' || k === 'a')) || (turnDir === 1 && (k === 'ArrowRight' || k === 'd'))) stopTurn();
 }
 
+/* Visée à la souris (touche R) : le pointeur est capturé, la souris tourne la tête
+   (gauche / droite) et lève ou baisse les yeux, comme dans un jeu à la première personne.
+   Un viseur marque le centre ; un clic agit sur ce qu'il vise. R ou Échap pour libérer. */
+let mouseLook = false;          // visée souris active (pointeur capturé, ou libre si refusé)
+let setMouseLook = () => {};
+function toggleMouseLook(force) { setMouseLook(force ?? !mouseLook); }
+
+function bindMouseLook() {
+  const vp = $('viewport');
+  const aim = document.createElement('div');
+  aim.className = 'aim';
+  aim.hidden = true;
+  aim.setAttribute('aria-hidden', 'true');
+  aim.innerHTML = '<span class="aim-dot"></span><p class="aim-tip">Visée souris · R ou Échap pour libérer</p>';
+  document.body.append(aim);
+  setMouseLook = (on) => {
+    if (on && breaker.isPlaying()) on = false;
+    if (on === mouseLook) return;
+    mouseLook = on;
+    aim.hidden = !on;
+    document.body.classList.toggle('is-aiming', on);
+    if (on) {
+      freeRoam();
+      say('Visée souris : bougez la souris pour regarder autour de vous. R ou Échap pour libérer.');
+      // Capture du pointeur si le navigateur l'accepte ; sinon la visée marche quand même,
+      // curseur visible (le regard suit les mouvements de la souris).
+      // Mouvement brut de la souris (sans l'accélération du système) : visée régulière.
+      const plain = () => { try { const r = vp.requestPointerLock(); if (r && r.catch) r.catch(() => {}); } catch { /* visée libre */ } };
+      try {
+        const r = vp.requestPointerLock({ unadjustedMovement: true });
+        if (r && r.catch) r.catch((err) => { if (err && err.name === 'NotSupportedError') plain(); });
+      } catch { plain(); }
+    } else if (document.pointerLockElement) document.exitPointerLock();
+  };
+  let wasLocked = false;
+  document.addEventListener('pointerlockchange', () => {
+    const locked = document.pointerLockElement === vp;
+    if (wasLocked && !locked) setMouseLook(false);   // Échap libère la capture : on sort de la visée
+    wasLocked = locked;
+  });
+  document.addEventListener('mousemove', (e) => {
+    if (!mouseLook) return;
+    if (breaker.isPlaying()) { setMouseLook(false); return; }
+    const mx = e.movementX, my = e.movementY;
+    // Certains navigateurs envoient un saut aberrant juste après la capture : on l'ignore.
+    if (!mx && !my) return;
+    if (Math.abs(mx) > 160 || Math.abs(my) > 160) return;
+    manual = true;
+    autoTravel = false;
+    tgt.yaw += mx * 0.12;
+    cam.yaw = tgt.yaw;
+    vel.yaw = 0;
+    setPitch(pitch - my * 0.1);
+    kick();
+  });
+  // Clic en visée capturée : on agit sur ce qui se trouve sous le viseur (tableau, podium, porte).
+  vp.addEventListener('click', (e) => {
+    if (document.pointerLockElement !== vp || !e.isTrusted) return;
+    e.stopImmediatePropagation();
+    const el = document.elementsFromPoint(window.innerWidth / 2, window.innerHeight / 2)
+      .find((n) => n.closest && n.closest('.frame, .podium, [data-goto], #exitDoor'));
+    if (el) el.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+  }, true);
+}
+
 function bindViewport() {
   const vp = $('viewport');
+  bindMouseLook();
   // Un élément focalisé dans la scène 3D ne doit jamais faire défiler le conteneur.
   vp.addEventListener('scroll', () => { vp.scrollTop = 0; vp.scrollLeft = 0; });
 
@@ -1666,8 +1847,8 @@ function bindViewport() {
   // Glisser : horizontal = tourner la tête, vertical = marcher (souris et tactile).
   let drag = null;
   vp.addEventListener('pointerdown', (e) => {
-    if (breaker.isPlaying() || e.button !== 0) return;
-    drag = { x: e.clientX, y: e.clientY, lastY: e.clientY, yaw: tgt.yaw, moved: false };
+    if (breaker.isPlaying() || e.button !== 0 || mouseLook) return;
+    drag = { x: e.clientX, y: e.clientY, lastY: e.clientY, yaw: tgt.yaw, pitch, moved: false };
   });
   window.addEventListener('pointermove', (e) => {
     if (!drag) return;
@@ -1676,7 +1857,7 @@ function bindViewport() {
     if (!drag.moved && Math.hypot(dx, dy) < 8) return;
     if (!drag.moved) { drag.moved = true; freeRoam(); }
     tgt.yaw = nearAngle(drag.yaw - dx * 0.22, cam.yaw);
-    moveForward((drag.lastY - e.clientY) * 2.2);   // glisser vers le haut = avancer
+    setPitch(drag.pitch + dy * 0.18);   // glisser vers le bas = lever les yeux (comme on tire la vue)
     drag.lastY = e.clientY;
     kick();
   });
@@ -1742,6 +1923,7 @@ function bindWalkpad() {
 function init() {
   rig = $('rig');
   buildWorld();
+  try { glv = createGLView({ viewport: $('viewport'), rig }); } catch { glv = null; }
   buildPlan();
   mmDot = $('mmDot');
   mmArrow = $('mmArrow');
@@ -1870,8 +2052,20 @@ async function preloadAll() {
   await Promise.all([initTextures(), vistaReady()]);
   step('Ouverture du labyrinthe');
   try { await import('./maze.js'); } catch { /* il sera rechargé à l'entrée du tableau */ }
+  if (glv && !(await glv.probe())) glv = null;
+  if (glv) {
+    // WebGL : chaque salle est cuite une fois en textures ; ensuite plus rien à préparer.
+    try {
+      await glv.bakeAll(segEls, (s) => step(`Installation : ${SEGMENTS[s].name}`));
+      glv.setMode('gl');
+    } catch (err) {
+      console.warn('Rendu WebGL indisponible, rendu CSS 3D utilisé.', err);
+      glv.setMode('css');
+      glv = null;
+    }
+  }
   const home = { ...cam };
-  for (let s = 0; s < SEGMENTS.length; s++) {
+  for (let s = 0; glv === null && s < SEGMENTS.length; s++) {
     const seg = SEGMENTS[s];
     step(`Installation : ${seg.name}`);
     for (const [fz, yaw] of [[0.25, 0], [0.5, 90], [0.5, -90], [0.75, 180], [0.75, 0]]) {

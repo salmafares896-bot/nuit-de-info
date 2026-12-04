@@ -116,6 +116,7 @@ export function createBreaker({ bays, secretOf, frameBay, exitBay, onBayDamage, 
   const canvas = $('playfield');
   const ctx = canvas.getContext('2d');
   const rope = $('rope');
+  const ropePath = rope.querySelector('.rope-svg path');
   const hud = $('hud');
   const help = $('hudHelp');
   const msg = $('gameMsg');
@@ -157,6 +158,9 @@ export function createBreaker({ bays, secretOf, frameBay, exitBay, onBayDamage, 
   let padVel = 0;
   let padW = 150;
   let padTarget = 0;
+  let pointerDrive = false;     // souris / doigt : la raquette suit directement, sans retard
+  // Le cordon est tendu ; il se creuse là où la balle le frappe, puis vibre et se retend.
+  const dip = { x: 50, y: 0, v: 0, drawn: '' };
   let keyL = false;
   let keyR = false;
   let wideUntil = 0;
@@ -181,6 +185,8 @@ export function createBreaker({ bays, secretOf, frameBay, exitBay, onBayDamage, 
       if (el.classList.contains('is-broken')) continue;
       const r = el.getBoundingClientRect();
       if (r.width < 2 || r.height < 2) continue;
+      // Hors de l'écran (mur plus large que l'écran d'un téléphone) : pas en jeu cette fois-ci.
+      if (r.right < 6 || r.left > vw - 6) continue;
       const max = Number(el.dataset.hp || 1);
       const c = Number(el.dataset.c || 0);
       bricks.push({
@@ -404,9 +410,14 @@ export function createBreaker({ bays, secretOf, frameBay, exitBay, onBayDamage, 
     if (keyR) padTarget += KEY_SPEED * dt;
     padTarget = Math.max(bx0, Math.min(bx1 - padW, padTarget));
     padPrev = padX;
-    padX += (padTarget - padX) * Math.min(1, dt * 24);
+    padX = pointerDrive ? padTarget : padX + (padTarget - padX) * Math.min(1, dt * 30);
     padVel = (padX - padPrev) / dt;
     rope.style.transform = `translate3d(${padX.toFixed(1)}px,0,0)`;
+    dip.v += (-420 * dip.y - 16 * dip.v) * dt;
+    dip.y += dip.v * dt;
+    if (Math.abs(dip.y) < 0.05 && Math.abs(dip.v) < 0.5) { dip.y = 0; dip.v = 0; }
+    const d = `M0 4Q${dip.x.toFixed(0)} ${(6 + 2 * dip.y).toFixed(1)} 100 4`;
+    if (d !== dip.drawn) { dip.drawn = d; ropePath.setAttribute('d', d); }
 
     const py = padY();
     const v = curSpeed();
@@ -433,6 +444,8 @@ export function createBreaker({ bays, secretOf, frameBay, exitBay, onBayDamage, 
           b.vx = Math.sin(ang) * v;
           b.vy = -Math.cos(ang) * v;
           b.y = py - BALL_R - 0.5;
+          dip.x = 50 + rel * 46;
+          dip.v = 75;
           combo = 0;
           audio.play('bounce');
         }
@@ -695,8 +708,8 @@ export function createBreaker({ bays, secretOf, frameBay, exitBay, onBayDamage, 
     const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
     if (k === 'Escape') { e.preventDefault(); stop(); return; }
     if (k === 'p') { e.preventDefault(); togglePause(); return; }
-    if (k === 'ArrowLeft' || k === 'q' || k === 'a') { keyL = true; e.preventDefault(); }
-    else if (k === 'ArrowRight' || k === 'd') { keyR = true; e.preventDefault(); }
+    if (k === 'ArrowLeft' || k === 'q' || k === 'a') { keyL = true; pointerDrive = false; e.preventDefault(); }
+    else if (k === 'ArrowRight' || k === 'd') { keyR = true; pointerDrive = false; e.preventDefault(); }
     else if ((k === ' ' || k === 'ArrowUp' || k === 'Enter') && !isUi(e.target)) { e.preventDefault(); launch(); }
   }
   function onKeyUp(e) {
@@ -707,8 +720,9 @@ export function createBreaker({ bays, secretOf, frameBay, exitBay, onBayDamage, 
   function onPointerMove(e) {
     if (isUi(e.target) && e.pointerType === 'mouse') return;
     padTarget = e.clientX - padW / 2;
+    pointerDrive = true;
   }
-  function onPointerDown(e) { if (!isUi(e.target)) { padTarget = e.clientX - padW / 2; launch(); } }
+  function onPointerDown(e) { if (!isUi(e.target)) { padTarget = e.clientX - padW / 2; pointerDrive = true; launch(); } }
   function onVisibility() { if (document.hidden && playing && !paused && !over) togglePause(true); }
   function onWheel(e) { e.preventDefault(); }
 

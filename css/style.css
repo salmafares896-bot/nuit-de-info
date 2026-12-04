@@ -222,7 +222,15 @@ kbd {
 /* Plafond : enduit crème, poutres de bois et verrières (aplats : rien à garder en texture) */
 .ceiling { background: #cdbb95; }
 .ceil-beam { background: #6b4a2c; }
-.ceil-light { background: #fff3d2; }
+.ceil-beam-side { background: #4f3520; }
+.ceil-beam-side--long { background: #5b3e25; }
+/* Plafonniers : vasque blanche lumineuse, anneau de laiton, halo chaud sur l'enduit. */
+.ceil-lamp {
+  border-radius: 50%;
+  background: radial-gradient(circle, #fffdf4 0 34%, #fff1c8 46%, #f6d98e 56%, #e8c77a 57% 62%, #8a6a32 64% 68%, transparent 70%);
+}
+.ceil-glow { border-radius: 50%; background: radial-gradient(circle, rgba(255, 244, 205, .85) 0 12%, rgba(255, 232, 170, .45) 30%, rgba(255, 225, 160, 0) 70%); }
+html.hc .ceil-glow { display: none; }
 
 /* Travées de mur : un plan 3D chacune, contenu 2D ordinaire.
    Le plan lui-même est transparent : la surface du mur, ce sont les pierres. */
@@ -351,7 +359,7 @@ html.still .pod-spin { animation: none !important; }
 
 /* Vitrine lointaine : objet aplati en une seule image, verre masqué (voir museum.js, POD_FAR). */
 .podium.is-far .pod-obj, .podium.is-far .pod-obj .g { transform-style: flat; }
-.podium.is-far .pod-glass, .podium.is-far .pod-shadow { display: none; }
+.podium.is-far .pod-glass, .podium.is-far .pod-shadow, .podium.is-far .pod-halo, .podium.is-far .pod-post { display: none; }
 
 /* Vue subjective : viseur, aide contextuelle, poing et botte, éclair d'impact */
 .crosshair {
@@ -374,58 +382,89 @@ html.still .pod-spin { animation: none !important; }
 .ctx-hint kbd { display: inline-block; min-width: 1.6em; padding: 0 4px; margin: 0 2px; border: 1px solid #8a7656; border-bottom-width: 2px; border-radius: 3px; background: #2a231a; color: #f3ead8; font: 600 11px/1.4 var(--mono); text-align: center; opacity: 1; }
 
 .strike { position: fixed; z-index: 13; inset: 0; pointer-events: none; overflow: hidden; }
-.strike svg { position: absolute; opacity: 0; filter: drop-shadow(0 18px 18px rgba(0, 0, 0, .35)); will-change: transform, opacity; }
-.strike-fist { width: min(32vw, 280px); right: 14%; bottom: -40px; transform-origin: 50% 100%; }
-.strike-boot { width: min(34vw, 300px); left: 50%; margin-left: max(-17vw, -150px); bottom: -60px; transform-origin: 50% 100%; }
-.strike-lines { left: 50%; top: 50%; width: 360px; height: 360px; margin: -180px 0 0 -180px; filter: none !important; }
+.strike svg { position: absolute; opacity: 0; will-change: transform, opacity; }
+.strike-fist, .strike-boot { filter: drop-shadow(0 16px 12px rgba(0, 0, 0, .35)); }
+.strike-fist { width: min(24vw, 210px); right: 10%; bottom: -40px; transform-origin: 50% 100%; }
+.strike-boot { width: min(26vw, 230px); left: 50%; margin-left: max(-13vw, -115px); bottom: -60px; transform-origin: 50% 100%; }
+.strike-lines { left: 0; top: 0; width: 100%; height: 100%; }
+.strike-lines g { fill: #fff; opacity: .16; }
 .strike.is-punch .strike-fist { animation: punch .34s linear both; }
-.strike.is-punch.is-left .strike-fist { right: auto; left: 14%; animation-name: punch-l; }
-.strike.is-kick .strike-boot { animation: kick .52s linear both; }
+.strike.is-punch.is-left .strike-fist { right: auto; left: 10%; animation-name: punch-l; }
+.strike.is-kick .strike-boot { animation: kick .5s linear both; }
 .strike.is-punch .strike-lines { animation: lines .34s linear both; }
-.strike.is-kick .strike-lines { animation: lines .52s linear both; }
-/* Armer (le poing recule et pivote), détente fouettée jusqu'au contact (~48 %),
-   petit rebond à l'impact, puis retour en garde hors champ. */
+.strike.is-kick .strike-lines { animation: lines-k .5s linear both; }
+/* Poing : anticipation (le bras recule), détente fouettée, écrasement au contact (~46 %),
+   puis retour hors champ. Il s'arrête dans le coin : le centre de l'écran reste dégagé. */
 @keyframes punch {
-  0% { opacity: 1; transform: translate(40%, 100%) rotate(18deg) scale(1.05); animation-timing-function: cubic-bezier(.2, .8, .4, 1); }
-  22% { opacity: 1; transform: translate(46%, 70%) rotate(30deg) scale(1.2); animation-timing-function: cubic-bezier(.7, 0, .95, .5); }
-  46% { opacity: 1; transform: translate(-44%, -62%) rotate(-4deg) scale(.6); }
-  52% { opacity: 1; transform: translate(-40%, -56%) rotate(-2deg) scale(.66); }
-  60% { opacity: 1; transform: translate(-42%, -58%) rotate(-3deg) scale(.63); animation-timing-function: cubic-bezier(.5, 0, .8, .6); }
-  100% { opacity: 0; transform: translate(30%, 115%) rotate(12deg) scale(1); }
+  0% { opacity: 1; transform: translate(40%, 100%) rotate(18deg); animation-timing-function: cubic-bezier(.2, .8, .35, 1); }
+  20% { opacity: 1; transform: translate(48%, 78%) rotate(28deg) scale(1.08); animation-timing-function: cubic-bezier(.75, 0, .95, .45); }
+  38% { opacity: 1; transform: translate(-6%, -4%) rotate(6deg) scale(.92, 1); }
+  46% { opacity: 1; transform: translate(-16%, -22%) rotate(-4deg) scale(.84, .72); }
+  54% { opacity: 1; transform: translate(-13%, -18%) rotate(-1deg) scale(.8, .84); animation-timing-function: cubic-bezier(.5, 0, .8, .6); }
+  100% { opacity: 0; transform: translate(34%, 118%) rotate(14deg); }
 }
 @keyframes punch-l {
-  0% { opacity: 1; transform: scaleX(-1) translate(40%, 100%) rotate(18deg) scale(1.05); animation-timing-function: cubic-bezier(.2, .8, .4, 1); }
-  22% { opacity: 1; transform: scaleX(-1) translate(46%, 70%) rotate(30deg) scale(1.2); animation-timing-function: cubic-bezier(.7, 0, .95, .5); }
-  46% { opacity: 1; transform: scaleX(-1) translate(-44%, -62%) rotate(-4deg) scale(.6); }
-  52% { opacity: 1; transform: scaleX(-1) translate(-40%, -56%) rotate(-2deg) scale(.66); }
-  60% { opacity: 1; transform: scaleX(-1) translate(-42%, -58%) rotate(-3deg) scale(.63); animation-timing-function: cubic-bezier(.5, 0, .8, .6); }
-  100% { opacity: 0; transform: scaleX(-1) translate(30%, 115%) rotate(12deg) scale(1); }
+  0% { opacity: 1; transform: scaleX(-1) translate(40%, 100%) rotate(18deg); animation-timing-function: cubic-bezier(.2, .8, .35, 1); }
+  20% { opacity: 1; transform: scaleX(-1) translate(48%, 78%) rotate(28deg) scale(1.08); animation-timing-function: cubic-bezier(.75, 0, .95, .45); }
+  38% { opacity: 1; transform: scaleX(-1) translate(-6%, -4%) rotate(6deg) scale(.92, 1); }
+  46% { opacity: 1; transform: scaleX(-1) translate(-16%, -22%) rotate(-4deg) scale(.84, .72); }
+  54% { opacity: 1; transform: scaleX(-1) translate(-13%, -18%) rotate(-1deg) scale(.8, .84); animation-timing-function: cubic-bezier(.5, 0, .8, .6); }
+  100% { opacity: 0; transform: scaleX(-1) translate(34%, 118%) rotate(14deg); }
 }
-/* La jambe monte en armant le genou, la semelle file vers la vitrine puis redescend. */
+/* Pied : le genou s'arme, détente, la semelle s'écrase contre la vitrine, la jambe redescend. */
 @keyframes kick {
-  0% { opacity: 1; transform: translateY(110%) rotate(-10deg) scale(1.1); animation-timing-function: cubic-bezier(.2, .8, .4, 1); }
-  28% { opacity: 1; transform: translateY(70%) rotate(-18deg) scale(1.25); animation-timing-function: cubic-bezier(.7, 0, .95, .5); }
-  54% { opacity: 1; transform: translateY(-34%) rotate(4deg) scale(.62); }
-  60% { opacity: 1; transform: translateY(-28%) rotate(2deg) scale(.68); }
-  70% { opacity: 1; transform: translateY(-31%) rotate(3deg) scale(.65); animation-timing-function: cubic-bezier(.5, 0, .8, .6); }
-  100% { opacity: 0; transform: translateY(115%) rotate(-6deg) scale(1.05); }
+  0% { opacity: 1; transform: translateY(110%) rotate(-12deg); animation-timing-function: cubic-bezier(.2, .8, .35, 1); }
+  26% { opacity: 1; transform: translateY(76%) rotate(-18deg) scale(1.08); animation-timing-function: cubic-bezier(.75, 0, .95, .45); }
+  44% { opacity: 1; transform: translateY(18%) rotate(-4deg) scale(.94, 1); }
+  52% { opacity: 1; transform: translateY(-6%) rotate(3deg) scale(.86, .7); }
+  62% { opacity: 1; transform: translateY(-2%) rotate(2deg) scale(.82, .86); animation-timing-function: cubic-bezier(.5, 0, .8, .6); }
+  100% { opacity: 0; transform: translateY(118%) rotate(-6deg); }
 }
-@keyframes lines { 0%, 44% { opacity: 0; transform: scale(.5); } 50% { opacity: .9; transform: scale(.9); } 80% { opacity: 0; transform: scale(1.25); } 100% { opacity: 0; } }
-.impact { position: fixed; z-index: 13; left: 50%; top: 50%; width: 200px; height: 200px; margin: -100px 0 0 -100px; pointer-events: none; opacity: 0; }
-.impact svg { width: 100%; height: 100%; overflow: visible; }
-.impact-star { fill: #fff3c4; stroke: #2a1d0c; stroke-width: 5; stroke-linejoin: round; }
-.impact-core { fill: #ffffff; }
-.impact-bits path { stroke: #2a1d0c; stroke-width: 6; stroke-linecap: round; }
-.impact.is-on { animation: impact .26s ease-out both; }
-.impact.is-big { width: 280px; height: 280px; margin: -140px 0 0 -140px; }
-@keyframes impact { 0% { opacity: 1; transform: scale(.35) rotate(-8deg); } 35% { opacity: 1; transform: scale(1) rotate(4deg); } 100% { opacity: 0; transform: scale(1.2) rotate(8deg); } }
+@keyframes lines { 0%, 26% { opacity: 0; transform: scale(1.2); } 42% { opacity: 1; transform: scale(1); } 70%, 100% { opacity: 0; transform: scale(.96); } }
+@keyframes lines-k { 0%, 32% { opacity: 0; transform: scale(1.2); } 50% { opacity: 1; transform: scale(1); } 76%, 100% { opacity: 0; transform: scale(.96); } }
+
+/* Impact façon BD, en finesse : dégradé translucide, trame de points, trait brun fin. */
+.impact { position: fixed; z-index: 13; inset: 0; pointer-events: none; visibility: hidden; }
+.impact svg { position: absolute; left: 50%; top: 50%; width: 240px; height: 240px; margin: -120px 0 0 -120px; overflow: visible; }
+.impact.is-big svg { width: 310px; height: 310px; margin: -155px 0 0 -155px; }
+.impact-pop { opacity: 0; transform-origin: 0 0; transform: rotate(var(--tilt, -8deg)); }
+.impact-burst { fill: url(#impFill); stroke: rgba(74, 38, 14, .85); stroke-width: 2.2; stroke-linejoin: round; }
+.impact.is-big .impact-burst { fill: url(#impFillBig); }
+.impact-dots { fill: url(#impDots); }
+.impact-burst-in { fill: rgba(255, 255, 255, .2); stroke: rgba(255, 255, 255, .75); stroke-width: 1.4; stroke-linejoin: round; }
+.impact-rays path { fill: rgba(255, 250, 235, .9); filter: drop-shadow(0 0 2px rgba(120, 60, 20, .45)); }
+.impact-word {
+  font: 900 33px/1 Impact, "Arial Black", "Segoe UI Black", system-ui, sans-serif;
+  letter-spacing: .03em; text-anchor: middle;
+  fill: url(#impWord); stroke: #5a2c10; stroke-width: 2.4; stroke-linejoin: round; paint-order: stroke;
+}
+.impact-word--shadow { fill: rgba(90, 44, 16, .45); stroke: none; }
+.impact.is-big .impact-word { font-size: 37px; }
+.impact-shards path { fill: rgba(255, 226, 120, .75); stroke: rgba(90, 44, 16, .7); stroke-width: 1; stroke-linejoin: round; opacity: 0; transform-origin: 0 0; }
+.impact.is-on { visibility: visible; }
+.impact.is-on .impact-pop { animation: imp-pop .42s cubic-bezier(.2, 1.4, .4, 1) both; }
+.impact.is-on .impact-shards path { animation: imp-shard .5s cubic-bezier(.1, .75, .4, 1) both; }
+@keyframes imp-pop {
+  0% { opacity: 1; transform: rotate(var(--tilt, -8deg)) scale(.25); }
+  30% { opacity: 1; transform: rotate(var(--tilt, -8deg)) scale(1.08); }
+  45% { opacity: 1; transform: rotate(var(--tilt, -8deg)) scale(.96); }
+  75% { opacity: .9; transform: rotate(var(--tilt, -8deg)) scale(1); }
+  100% { opacity: 0; transform: rotate(var(--tilt, -8deg)) scale(1.12); }
+}
+@keyframes imp-shard {
+  0% { opacity: 1; transform: rotate(var(--a)) translateY(-30px) rotate(0deg) scale(.6); }
+  60% { opacity: 1; }
+  100% { opacity: 0; transform: rotate(var(--a)) translateY(calc(-1 * var(--d) - 40px)) rotate(var(--r)) scale(1); }
+}
 @media (prefers-reduced-motion: reduce) {
   .podium .pod-obj, .podium .pod-wob, .podium .shard { transition: none; }
   .podium.jolt-a .pod-in, .podium.jolt-b .pod-in { animation: none; }
   .strike svg { animation-duration: .2s !important; }
-  .impact.is-on { animation: impact-still .2s step-end both; }
+  .strike-lines { display: none; }
+  .impact.is-on .impact-pop { animation: impact-still .3s step-end both !important; }
+  .impact.is-on .impact-shards path { animation: none !important; }
 }
-@keyframes impact-still { 0% { opacity: 1; transform: none; } 100% { opacity: 0; } }
+@keyframes impact-still { 0% { opacity: 1; transform: rotate(var(--tilt, -8deg)); } 100% { opacity: 0; } }
 html.still .podium .pod-obj, html.still .podium .shard { transition: none; }
 html.still .podium .pod-in { animation: none !important; }
 
@@ -1423,3 +1462,78 @@ body.is-maze .panel, body.is-maze .topbar { visibility: hidden; }
   .mz-fx { top: 96px; }
 }
 @media (prefers-reduced-motion: reduce) { .maze { animation: none; } .pod-spin { animation: none !important; } }
+
+/* ═════════════════════════ UI compacte (laisse la place au musée) ═════════════════════════ */
+.topbar { padding: 4px 10px; gap: 10px; border-bottom-width: 2px; }
+.brand-mark { width: 22px; height: 22px; }
+.brand-name { font-size: 15px; }
+.brand-dates { font-size: 9px; }
+.where { font-size: calc(14px * var(--text-scale)); }
+.actions { gap: 4px; }
+.topbar .btn { min-height: 30px; padding: .25em .7em; font-size: calc(11px * var(--text-scale)); }
+.popover, .plan { top: 48px; }
+.guide { width: min(360px, calc(100vw - 32px)); padding: 8px 44px 8px 8px; gap: 8px; left: 10px; bottom: 10px; }
+.curator { flex-basis: 44px; width: 44px; height: 53px; }
+.guide-name { font-size: 15px; margin-bottom: 2px; }
+.bubble { font-size: calc(13px * var(--text-scale)); max-height: 18vh; }
+.guide-toggle { top: 6px; right: 6px; width: 30px; min-height: 30px; }
+.walkpad { bottom: 10px; grid-template-columns: repeat(3, 40px); grid-template-rows: 34px 34px auto auto auto auto; gap: 4px; opacity: .85; }
+.pad { width: 40px; height: 34px; font-size: 14px; }
+.pad[data-move="left"], .pad[data-move="right"] { height: 72px; }
+.walkpad .pad--turn, .walkpad .pad--jump { height: 26px; font-size: 10px; }
+.walkpad .pad--strike { height: 28px; font-size: 10px; }
+.walk-hint { font-size: 10px; }
+.minimap { width: 220px; height: 24px; bottom: 32px; right: 10px; }
+.ram { right: 10px; bottom: 8px; font-size: 10px; }
+.panel { padding: 16px 18px 14px; width: min(360px, 34vw); }
+.panel-title { font-size: calc(22px * var(--text-scale)); }
+.panel-text { font-size: calc(15px * var(--text-scale)); margin-bottom: 12px; }
+@media (pointer: fine) and (min-width: 900px) { .walkpad .pad:not(.pad--strike) { display: none; } .walkpad { grid-template-rows: auto auto; } }
+.popover-note a { color: var(--red-ui); font-weight: 600; }
+html.hc .popover-note a { color: #ffff00; }
+.podium.is-off { display: none; }
+
+/* ═════════════════════════ Rendu WebGL (js/glview.js) ═════════════════════════
+   La carte graphique dessine le musée dans le canevas ; la scène CSS 3D reste en place,
+   invisible, pour les clics et le clavier (ses boutons gardent le focus, en transparence). */
+.gl-view { position: absolute; left: 0; top: 0; width: 100%; height: 100%; display: block; pointer-events: none; }
+.viewport.gl-on .gl-leaf { visibility: hidden; }
+.viewport.gl-on .podium .pod-spin { visibility: hidden; }   /* dessiné en volume par WebGL (models.js) */
+.viewport.gl-on .gl-leaf button:not(.gl-overlay *), .viewport.gl-on button.gl-leaf:not(.gl-overlay *), .viewport.gl-on .podium .plinth.gl-leaf { visibility: visible; opacity: 0; }
+/* Mode Démolition : le mur en jeu (et ce qui l'entoure) est affiché en HTML par-dessus WebGL. */
+.viewport.gl-on .gl-overlay.gl-leaf, .viewport.gl-on .gl-overlay .gl-leaf { visibility: visible; }
+/* La vue sur 2046 déborde du mur (pour les regards de biais) : pendant la partie, elle est
+   rognée à la largeur du mur pour ne pas passer devant les murs voisins dessinés par WebGL. */
+.viewport.gl-on .vista--side:not(.gl-leaf), .viewport.gl-on .vista--side.gl-overlay { clip-path: inset(0 260px); }
+.viewport.gl-on .floor { display: none; }
+
+/* ═════════════════════════ UI compacte : écrans étroits ═════════════════════════ */
+@media (max-width: 899px) {
+  .topbar { flex-wrap: wrap; gap: 4px 6px; padding: 4px 6px; }
+  .brand-name { display: none; }
+  .actions { flex: 1; flex-wrap: nowrap; justify-content: flex-end; gap: 4px; overflow-x: auto; scrollbar-width: none; }
+  .topbar .btn { min-height: 30px; padding: .2em .55em; font-size: calc(10px * var(--text-scale)); letter-spacing: .06em; white-space: nowrap; }
+  .where { order: 3; flex-basis: 100%; font-size: 12px; }
+  .popover, .plan { top: 64px; }
+  .guide { width: calc(100vw - 150px); left: 6px; bottom: 6px; padding: 6px 36px 6px 6px; gap: 6px; }
+  .guide .curator { flex-basis: 34px; width: 34px; height: 41px; }
+  .guide-name { font-size: 13px; margin-right: 0; }
+  .guide-name span { display: none; }
+  .bubble { font-size: calc(12px * var(--text-scale)); max-height: 16vh; line-height: 1.4; }
+  .guide-toggle { top: 4px; right: 4px; width: 28px; min-height: 28px; }
+  .walkpad { right: 6px; bottom: 34px; grid-template-columns: repeat(3, 42px); }
+  .pad { width: 42px; }
+  .minimap { right: 6px; bottom: 6px; width: 136px; height: 22px; }
+  .ram { left: 6px; right: auto; top: 66px; bottom: auto; padding: 1px 5px; font-size: 9px; }
+  .panel { top: 72px; max-height: 40vh; padding: 12px 14px; }
+  .toast { top: 70px; }
+}
+
+/* Visée à la souris (touche R) : viseur au centre et rappel discret. */
+.aim { position: fixed; inset: 0; z-index: 14; pointer-events: none; }
+.aim[hidden] { display: none; }
+.aim-dot { position: absolute; left: 50%; top: 50%; width: 18px; height: 18px; margin: -9px 0 0 -9px; border-radius: 50%;
+  border: 2px solid rgba(255, 255, 255, .9); box-shadow: 0 0 0 1px rgba(0, 0, 0, .55), inset 0 0 0 1px rgba(0, 0, 0, .55); }
+.aim-dot::after { content: ""; position: absolute; left: 50%; top: 50%; width: 3px; height: 3px; margin: -1.5px 0 0 -1.5px; border-radius: 50%; background: #fff; }
+.aim-tip { position: absolute; left: 50%; bottom: 18px; transform: translateX(-50%); margin: 0; padding: 4px 10px; border-radius: 4px;
+  background: rgba(20, 16, 12, .72); color: #f4ead6; font: 600 12px/1.3 var(--sans, system-ui, sans-serif); white-space: nowrap; }

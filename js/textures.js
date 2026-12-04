@@ -215,6 +215,8 @@ function ashlar() {
 /** Peint les textures puis les publie comme variables CSS.
  *  Renvoie une promesse résolue quand toutes les images sont décodées et prêtes à l'emploi. */
 let ready = null;
+/** Les mêmes textures en data URL (pour la cuisson WebGL : une image SVG ne lit pas les blob:). */
+export const TEX_DATA = {};
 export function initTextures() {
   if (ready) return ready;
   done = true;
@@ -222,6 +224,7 @@ export function initTextures() {
   const jobs = { stone, floor, wood, ashlar };
   ready = Promise.all(Object.keys(jobs).map((name) => new Promise((resolve) => {
     const c = jobs[name]();
+    TEX_DATA[name] = c.toDataURL('image/png');
     c.toBlob((b) => {
       c.width = c.height = 0; // libère la mémoire du canevas
       if (!b) { resolve(); return; }

@@ -295,19 +295,22 @@ export function podiumHTML(it, labelText, titleText) {
   const { W, H, D, VW, VH } = POD_DIM;
   const marble = 'var(--tx-stone, none) 0 0 / 256px 256px, linear-gradient(180deg, hsl(var(--h) 14% 30%), hsl(var(--h) 14% 20%))';
   const top = 'var(--tx-stone, none) 0 0 / 256px 256px, hsl(var(--h) 12% 34%)';
+  // Ombrage des faces par un voile sombre superposé plutôt que `filter: brightness()` :
+  // un filtre CSS crée une surface de rendu à part pour chaque face, très coûteuse en 3D.
+  const shade = (bg, k) => `linear-gradient(rgba(0,0,0,${(1 - k).toFixed(2)}),rgba(0,0,0,${(1 - k).toFixed(2)})), ${bg}`;
   const gold = 'box-shadow:inset 0 6px 0 #c9a45c, inset 0 -18px 0 rgba(0,0,0,.4), inset 0 -20px 0 #8a6a32';
   // socle : 4 faces + dessus (le podium est au milieu de la salle : on en fait le tour)
   let out = face(W, H, `translate3d(0,${-H / 2}px,${D / 2}px)`, marble, gold, 'plinth');
-  out += face(W, H, `translate3d(0,${-H / 2}px,${-D / 2}px) rotateY(180deg)`, marble, `filter:brightness(.66);${gold}`, 'plinth');
-  out += face(D, H, `translate3d(${W / 2}px,${-H / 2}px,0) rotateY(90deg)`, marble, `filter:brightness(.8);${gold}`, 'plinth');
-  out += face(D, H, `translate3d(${-W / 2}px,${-H / 2}px,0) rotateY(-90deg)`, marble, `filter:brightness(.72);${gold}`, 'plinth');
+  out += face(W, H, `translate3d(0,${-H / 2}px,${-D / 2}px) rotateY(180deg)`, shade(marble, .66), gold, 'plinth');
+  out += face(D, H, `translate3d(${W / 2}px,${-H / 2}px,0) rotateY(90deg)`, shade(marble, .8), gold, 'plinth');
+  out += face(D, H, `translate3d(${-W / 2}px,${-H / 2}px,0) rotateY(-90deg)`, shade(marble, .72), gold, 'plinth');
   // Plinthe (base plus large) et corniche moulurée : le socle a enfin un profil de musée.
   const ring = (w, h, y, bg, extra) => {
     const hw = w / 2;
     return face(w, h, `translate3d(0,${y}px,${hw}px)`, bg, extra, 'plinth')
-      + face(w, h, `translate3d(0,${y}px,${-hw}px) rotateY(180deg)`, bg, `filter:brightness(.66);${extra}`, 'plinth')
-      + face(w, h, `translate3d(${hw}px,${y}px,0) rotateY(90deg)`, bg, `filter:brightness(.8);${extra}`, 'plinth')
-      + face(w, h, `translate3d(${-hw}px,${y}px,0) rotateY(-90deg)`, bg, `filter:brightness(.72);${extra}`, 'plinth');
+      + face(w, h, `translate3d(0,${y}px,${-hw}px) rotateY(180deg)`, shade(bg, .66), extra, 'plinth')
+      + face(w, h, `translate3d(${hw}px,${y}px,0) rotateY(90deg)`, shade(bg, .8), extra, 'plinth')
+      + face(w, h, `translate3d(${-hw}px,${y}px,0) rotateY(-90deg)`, shade(bg, .72), extra, 'plinth');
   };
   const dark = 'linear-gradient(180deg, hsl(var(--h) 12% 18%), hsl(var(--h) 12% 11%))';
   out += ring(W + 32, 26, -13, dark, 'box-shadow:inset 0 3px 0 #8a6a32, inset 0 5px 0 rgba(255,240,200,.25)');
@@ -331,7 +334,7 @@ export function podiumHTML(it, labelText, titleText) {
     out += face(5, VH, `translate3d(${x * VW / 2}px,${top2}px,${z * VW / 2}px) rotateY(45deg)`, 'linear-gradient(90deg, #8a6a32, #e8c77a, #8a6a32)', '', 'dbl pod-post');
   }
   // l'objet, posé sur le socle, légèrement de trois quarts ; il tourne quand on le regarde
-  out += `<b class="g pod-obj" style="transform:translate3d(0,${-H - 2}px,0) rotateY(-28deg)"><b class="g pod-wob"><b class="g pod-spin">${OBJECTS[it.art]()}</b></b></b>`;
+  out += `<b class="g pod-obj" style="transform:translate3d(0,${-H - 2}px,0) rotateY(-28deg)"><b class="g pod-wob"><b class="g pod-spin" data-art="${it.art}">${OBJECTS[it.art]()}</b></b></b>`;
   return `<div class="pod-in">${out}</div>`
     + `<button type="button" class="pod-plaque" data-idx="${it.idx}" aria-label="${labelText}" style="transform:translate3d(-70px,-150px,${D / 2 + 1}px)"><b>${it.year}</b><span>${titleText}</span></button>`;
 }

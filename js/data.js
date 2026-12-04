@@ -16,6 +16,8 @@
 export const ROOMS = Object.freeze([
   {
     id: 'climat',
+    // Inscriptions des murs, une phrase complète par travée : gauche 1, gauche 2, droite 1, droite 2.
+    friezes: ['SALLE 1 · CLIMAT', 'ON A RÉPARÉ LA PLANÈTE', 'DES OCÉANS QUI RESPIRENT', "DES VILLES PLEINES D'ARBRES"],
     motto: 'RÉPARER LA MAISON',
     num: 1,
     title: 'Climat et Régénération du Vivant',
@@ -27,6 +29,8 @@ export const ROOMS = Object.freeze([
   },
   {
     id: 'sante',
+    // Inscriptions des murs, une phrase complète par travée : gauche 1, gauche 2, droite 1, droite 2.
+    friezes: ['SALLE 2 · SANTÉ', 'SOIGNER CHACUN', 'DES VACCINS POUR TOUS', 'VIVRE MIEUX ET PLUS LONGTEMPS'],
     motto: 'SOIGNER CHACUN',
     num: 2,
     title: 'Santé et Longévité',
@@ -38,6 +42,8 @@ export const ROOMS = Object.freeze([
   },
   {
     id: 'espace',
+    // Inscriptions des murs, une phrase complète par travée : gauche 1, gauche 2, droite 1, droite 2.
+    friezes: ['SALLE 3 · ESPACE', 'VISER PLUS HAUT', "DE LA LUNE JUSQU'À MARS", 'UN CIEL ENFIN PROPRE'],
     motto: 'VISER PLUS HAUT',
     num: 3,
     title: 'Horizon Spatial',
@@ -49,6 +55,8 @@ export const ROOMS = Object.freeze([
   },
   {
     id: 'cabinet',
+    // Inscriptions des murs, une phrase complète par travée : gauche 1, gauche 2, droite 1, droite 2.
+    friezes: ['SALLE 4 · CABINET', 'CURIOSITÉS ET BUGS', 'NOS VIEUX OBJETS DE 2006', 'LES BUGS QUI ONT TOUT SAUVÉ'],
     motto: 'CURIOSITÉS ET BUGS',
     num: 4,
     title: 'Cabinet des Collections Insolites et Expositions Éphémères',
@@ -607,8 +615,8 @@ export const TOUR = Object.freeze({
 export const LOBBY = Object.freeze({
   title: "Hall d'accueil",
   hue: 205,
-  friezeLeft: ['BIENVENUE', 'EN 2046'],
-  friezeRight: ['2006 — 2046', 'POUR TOUS'],
+  friezeLeft: ['BIENVENUE EN 2046', 'QUARANTE ANS DE PROGRÈS'],
+  friezeRight: ['DE 2006 À 2046', 'LE MUSÉE EST À VOUS'],
   panels: [
     {
       id: 'bienvenue', side: 'L', art: 'clock', title: 'Bienvenue en 2046',

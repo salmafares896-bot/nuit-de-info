@@ -308,6 +308,8 @@ function cloudsSVG() {
 }
 
 let urls = null;
+/** Mêmes images en data URL : utilisables à l'intérieur d'une image SVG (cuisson WebGL, voir glview.js). */
+export const VISTA_DATA = {};
 /**
  * Crée (une seule fois) les deux images de 2046 et les expose en variables CSS
  * `--vista-scene` et `--vista-clouds`. Les chaînes SVG sont libérées aussitôt.
@@ -315,10 +317,12 @@ let urls = null;
 export function initVista() {
   if (urls) return;
   const blob = (svg) => URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml' }));
-  urls = {
-    scene: blob(`<svg xmlns="http://www.w3.org/2000/svg" width="${VW}" height="${VH}" viewBox="0 0 ${VW} ${VH}">${DEFS}${vistaScene()}</svg>`),
-    clouds: blob(cloudsSVG()),
-  };
+  const data = (svg) => `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
+  const scene = `<svg xmlns="http://www.w3.org/2000/svg" width="${VW}" height="${VH}" viewBox="0 0 ${VW} ${VH}">${DEFS}${vistaScene()}</svg>`;
+  const clouds = cloudsSVG();
+  urls = { scene: blob(scene), clouds: blob(clouds) };
+  VISTA_DATA.scene = data(scene);
+  VISTA_DATA.clouds = data(clouds);
   const root = document.documentElement.style;
   root.setProperty('--vista-scene', `url("${urls.scene}")`);
   root.setProperty('--vista-clouds', `url("${urls.clouds}")`);
