@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Mentions légales et confidentialité · Musée des Réussites</title>
+  <meta name="description" content="Mentions légales, données personnelles et accessibilité du Musée des Réussites de l'Humanité.">
+  <meta name="theme-color" content="#16130f">
+  <style>
+    body { max-width: 760px; margin: 0 auto; padding: 32px 20px 64px; background: #f2ebdc; color: #1b1712; font: 16px/1.6 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+    h1, h2 { font-family: "Iowan Old Style", "Palatino Linotype", Georgia, serif; line-height: 1.2; }
+    h1 { font-size: 32px; margin-top: 0; }
+    h2 { font-size: 22px; margin-top: 36px; border-bottom: 2px solid #1b1712; padding-bottom: 4px; }
+    a { color: #b3261e; }
+    .todo { background: #fde7c8; padding: 0 4px; }
+    button { font: 700 13px system-ui, sans-serif; letter-spacing: .08em; text-transform: uppercase; padding: 10px 16px; border: 2px solid #1b1712; background: #1b1712; color: #f2ebdc; cursor: pointer; }
+    :focus-visible { outline: 3px solid #b3261e; outline-offset: 3px; }
+  </style>
+</head>
+<body>
+  <p><a href="./">← Retour au musée</a></p>
+  <h1>Mentions légales et confidentialité</h1>
+
+  <h2>Éditeur du site</h2>
+  <p>
+    Nom ou équipe : <span class="todo">[À compléter]</span><br>
+    Contact : <span class="todo">[adresse e-mail de contact à compléter]</span><br>
+    Directeur ou directrice de la publication : <span class="todo">[À compléter]</span>
+  </p>
+  <p>Projet réalisé dans le cadre de la Nuit de l'Info.</p>
+
+  <h2>Hébergement</h2>
+  <p>Hébergeur : <span class="todo">[nom, adresse et téléphone de l'hébergeur, par ex. GitHub Pages, Netlify, OVH…]</span></p>
+
+  <h2>Propriété intellectuelle</h2>
+  <p>Le code, les illustrations (dessinées en SVG et CSS par le code), les textes, les bruitages et la musique (synthétisés dans le navigateur) sont des créations originales de l'équipe. Aucune image, police, musique ou bibliothèque tierce n'est chargée.</p>
+  <p>Les œuvres « anticipation » datées après la date de mise en ligne sont des fictions et ne décrivent pas des événements réels.</p>
+
+  <h2>Données personnelles (RGPD)</h2>
+  <p>Ce site <strong>ne collecte aucune donnée personnelle</strong> : pas de compte, pas de formulaire envoyé, pas de statistiques de visite, pas de publicité, pas de cookie et aucune requête vers un service tiers.</p>
+  <p>Pour votre confort, quelques réglages sont enregistrés <strong>uniquement dans votre navigateur</strong> (stockage local, jamais transmis) : contraste, taille du texte, son, musique, audioguide, caméra, meilleur score, scores du labyrinthe et pseudo de joueur s'il est saisi. Ce stockage est strictement nécessaire au service demandé et ne requiert donc pas de bandeau de consentement.</p>
+  <p>L'audioguide vocal utilise la synthèse vocale de votre système d'exploitation, sans envoi de texte à un serveur par ce site.</p>
+  <p><button type="button" id="wipe">Effacer mes données locales</button> <span id="wipeMsg" role="status"></span></p>
+
+  <h2>Accessibilité</h2>
+  <p>Le musée propose un plan textuel de toutes les œuvres, une navigation complète au clavier, un mode contraste élevé, le réglage de la taille du texte, le respect de la préférence « réduire les animations » et un mode caméra instantanée. Pour signaler un problème : <span class="todo">[contact à compléter]</span>.</p>
+
+  <script>
+    document.getElementById('wipe').addEventListener('click', function () {
+      var n = 0;
+      try {
+        for (var i = localStorage.length - 1; i >= 0; i--) {
+          var k = localStorage.key(i);
+          if (k && k.indexOf('musee') === 0) { localStorage.removeItem(k); n++; }
+        }
+      } catch (e) { /* stockage indisponible */ }
+      document.getElementById('wipeMsg').textContent = n ? n + ' élément(s) effacé(s).' : 'Aucune donnée enregistrée.';
+    });
+  </script>
+</body>
+</html>
