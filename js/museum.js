@@ -370,22 +370,7 @@ function segmentHTML(seg, s) {
   if (seg.kind === 'lobby') {
     // Rosace incrustée dans le sol, au centre du hall.
     html += `<div class="floor-rose" style="transform:translate3d(0,${HALF_H - 1}px,${-seg.L / 2}px) rotateX(90deg)" aria-hidden="true"><span>2006</span><span>2046</span></div>`;
-    // Mur d'entrée (derrière le visiteur au départ) : pierre de taille, grande porte vitrée
-    // ouverte sur 2046 et linteau gravé. Découpé en panneaux de ≤ 700 px : un calque trop
-    // grand n'est plus dessiné du tout par le navigateur quand on s'en approche.
-    const W = 2 * seg.hw;
-    const cuts = [0, 700, 1300, W - 1300, W - 700, W];
-    let parts = '';
-    for (let k = 0; k < cuts.length - 1; k++) parts += `<span class="ew-part" style="left:${cuts[k]}px;width:${cuts[k + 1] - cuts[k]}px"></span>`;
-    html += `<div class="entry-wall" style="left:${-seg.hw}px;width:${W}px;transform:translate3d(0,0,0) rotateY(180deg)">${parts}
-      <span class="ew-lamp" style="left:${W / 2 - 420}px" aria-hidden="true"></span>
-      <span class="ew-lamp" style="left:${W / 2 + 380}px" aria-hidden="true"></span>
-      <div class="ew-door" style="left:${W / 2 - 290}px" aria-hidden="true">
-        <div class="entry-glass">${vista2046(1300)}</div>
-        <span class="ew-leaves"></span>
-      </div>
-      <p class="entry-plaque" style="left:${W / 2 - 440}px"><span class="ew-title">Entrée du musée</span><small>Dehors, c'est 2046</small></p>
-    </div>`;
+    html += entryWallHTML(seg);
   }
   if (s === SEGMENTS.length - 1) {
     html += `<div class="end-wall" style="left:${-seg.hw}px;width:${2 * seg.hw}px;transform:translate3d(0,0,${END_Z}px)">
@@ -393,6 +378,84 @@ function segmentHTML(seg, s) {
     </div>`;
   }
   return html + '</section>';
+}
+
+/** Pavé 3D en faces CSS (gauche, droite, dessus, dessous, face avant), posé contre un mur :
+ *  (x, y) coin haut-gauche, w × h de face, d d'épaisseur vers le visiteur, à partir de z. */
+function box3(cls, x, y, w, h, d, z = 0, front = '') {
+  const f = (c, fw, fh, tf) => `<i class="${c}" style="width:${fw}px;height:${fh}px;transform:${tf}"></i>`;
+  return `<div class="b3 ${cls}" style="left:${x}px;top:${y}px;width:${w}px;height:${h}px;transform:translateZ(${z}px)">`
+    + f('b3-l', d, h, 'rotateY(-90deg)')
+    + f('b3-r', d, h, `translateX(${w}px) rotateY(-90deg)`)
+    + f('b3-t', w, d, 'rotateX(90deg)')
+    + f('b3-b', w, d, `translateY(${h}px) rotateX(90deg)`)
+    + (front || f('b3-f', w, h, `translateZ(${d}px)`))
+    + '</div>';
+}
+
+/** Lanterne de laiton sur potence (axe vertical en x = cx, coordonnées du mur d'entrée). */
+function lanternHTML(cx) {
+  return `<span class="ew-lglow" style="left:${cx - 150}px;top:${150}px" aria-hidden="true"></span>`
+    + `<span class="ew-lplate" style="left:${cx - 14}px;top:216px" aria-hidden="true"></span>`
+    + box3('ew-larm', cx - 4, 234, 8, 8, 58)
+    + box3('ew-lfin', cx - 4, 220, 8, 12, 8, 52)
+    + box3('ew-lroof', cx - 17, 232, 34, 12, 34, 39)
+    + box3('ew-lcap', cx - 27, 244, 54, 10, 54, 29)
+    + box3('ew-lbody', cx - 22, 254, 44, 68, 44, 34)
+    + box3('ew-lcap', cx - 25, 322, 50, 8, 50, 31)
+    + box3('ew-lfin', cx - 4, 330, 8, 14, 8, 52);
+}
+
+/** Mur d'entrée du hall (derrière le visiteur au départ), en volume : pierre de taille percée
+ *  d'une arcade (ébrasement de 80 px), porte vitrée en retrait, pilastres, linteau gravé en
+ *  saillie, deux lanternes sur potence ; dehors, 2046 en profondeur (terrasse, balustrade,
+ *  nuages, paysage au loin) : la parallaxe en marchant donne la profondeur. Les panneaux du
+ *  mur restent ≤ 700 px de large (un calque trop grand n'est plus dessiné par le navigateur). */
+function entryWallHTML(seg) {
+  const W = 2 * seg.hw, cx = W / 2;
+  const a = 290, b = 130;                 // demi-axes de l'arc
+  const x0 = cx - a, x1 = cx + a;         // baie : 580 px de large
+  const top = 156, spring = top + b;      // sommet de l'arc, naissance de l'arc
+  const D = 80;                           // épaisseur du mur (ébrasement)
+  const piece = (x, y, w, h, extra = '') => `<span class="ew-part${extra}" style="left:${x}px;top:${y}px;bottom:auto;width:${w}px;height:${h}px;background-position:${-(x - (cx - 300))}px ${-y}px,${-(x - (cx - 300))}px ${-y}px,0 0;background-size:100% 640px,320px 160px,auto"></span>`;
+  let h = '';
+  for (const [l, r] of [[0, 700], [700, cx - 300], [cx + 300, W - 700], [W - 700, W]]) h += `<span class="ew-part" style="left:${l}px;width:${r - l}px"></span>`;
+  // Autour de la baie : bandeau haut, deux montants, écoinçons découpés en arc.
+  h += piece(cx - 300, 0, 600, top);
+  h += piece(cx - 300, top, x0 - (cx - 300), 640 - top);
+  h += piece(x1, top, cx + 300 - x1, 640 - top);
+  h += piece(x0, top, 2 * a, b, ' ew-spandrel');
+  // Ébrasement : tableaux droits, intrados de l'arc en facettes, seuil.
+  const rev = (x, y, w, hh, tf) => `<i class="ew-reveal" style="left:${x}px;top:${y}px;width:${w}px;height:${hh}px;transform:${tf}"></i>`;
+  h += rev(x0, spring, D, 640 - spring, 'rotateY(90deg)');
+  h += rev(x1, spring, D, 640 - spring, 'rotateY(90deg)');
+  const N = 16;
+  for (let k = 0; k < N; k++) {
+    const t0 = Math.PI * (1 - k / N), t1 = Math.PI * (1 - (k + 1) / N);
+    const px = cx + a * Math.cos(t0), py = spring - b * Math.sin(t0);
+    const qx = cx + a * Math.cos(t1), qy = spring - b * Math.sin(t1);
+    const len = Math.hypot(qx - px, qy - py) + 0.8;
+    const ang = Math.atan2(qy - py, qx - px) * 180 / Math.PI;
+    h += rev(px.toFixed(1), py.toFixed(1), len.toFixed(1), D, `rotateZ(${ang.toFixed(2)}deg) rotateX(-90deg)`);
+  }
+  h += `<i class="ew-sill" style="left:${x0 - 6}px;top:640px;width:${2 * a + 12}px;height:${D}px;transform:rotateX(-90deg)"></i>`;
+  // Encadrement mouluré de l'arc, sur le parement.
+  h += `<span class="ew-arch ew-arch--out" style="left:${x0 - 13}px;top:${top - 13}px;width:${2 * a + 26}px;height:${640 - top + 13}px" aria-hidden="true"></span>`;
+  h += `<span class="ew-arch" style="left:${x0 - 10}px;top:${top - 10}px;width:${2 * a + 20}px;height:${640 - top + 10}px" aria-hidden="true"></span>`;
+  // Dehors : 2046 en profondeur (du plus loin au plus proche).
+  h += `<div class="vista-scene ew-far" style="left:${cx - 3200}px;top:-1160px;width:6400px;height:1800px;transform:translateZ(${-(D + 900)}px)" aria-hidden="true"></div>`;
+  h += `<div class="vista-clouds ew-far-clouds" style="left:${cx - 2200}px;top:-760px;width:4400px;height:560px;transform:translateZ(${-(D + 640)}px)" aria-hidden="true"></div>`;
+  h += `<i class="ew-ground" style="left:${cx - 2400}px;top:640px;width:4800px;height:900px;transform:translateZ(${-D}px) rotateX(-90deg)"></i>`;
+  h += `<i class="ew-balus" style="left:${cx - 2400}px;top:546px;width:4800px;height:94px;transform:translateZ(${-(D + 430)}px)"></i>`;
+  // Porte vitrée, en retrait au fond de l'ébrasement.
+  h += `<div class="ew-door" style="left:${x0}px;top:${top}px;transform:translateZ(${-D + 2}px)" aria-hidden="true"><div class="entry-glass"></div><span class="ew-leaves"></span></div>`;
+  // Pilastres et linteau gravé, en saillie sur le parement.
+  h += box3('ew-pil', x0 - 95, 140, 60, 500, 24) + box3('ew-pil', x1 + 35, 140, 60, 500, 24);
+  h += box3('ew-pil-cap', x0 - 103, 132, 76, 14, 32) + box3('ew-pil-cap', x1 + 27, 132, 76, 14, 32);
+  h += box3('ew-lintel', cx - 440, 14, 880, 118, 30, 0,
+    `<p class="entry-plaque" style="width:880px;height:118px;transform:translateZ(30px)"><span class="ew-title">Entrée du musée</span><small>Dehors, c'est 2046</small></p>`);
+  h += lanternHTML(cx - 480) + lanternHTML(cx + 480);
+  return `<div class="entry-wall" style="left:${-seg.hw}px;width:${W}px;transform:translate3d(0,0,0) rotateY(180deg)">${h}</div>`;
 }
 
 let segEls = [];

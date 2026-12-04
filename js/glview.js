@@ -36,7 +36,7 @@ const S_HI = LOW ? 1 : 1.5;        // densité des œuvres, cartels, objets : li
 const NEAR = 20;
 const FAR = 60000;
 const LAYER_BIAS = 4e-6;      // départage des plans coplanaires (ordre du DOM, comme le CSS)
-const TRANSLUCENT = '.glass, .pod-halo, .pod-shadow, .shard, .portal-glow, .rubble, .vista-clouds';
+const TRANSLUCENT = '.glass, .pod-halo, .pod-shadow, .shard, .portal-glow, .rubble, .vista-clouds, .ew-door, .ew-lglow';
 const ITEM_PAD = 120;         // halo, badge et ombre portée d'une œuvre débordent de sa boîte
 
 const VS = `#version 300 es
