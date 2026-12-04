@@ -224,7 +224,10 @@ export function initTextures() {
   const jobs = { stone, floor, wood, ashlar };
   ready = Promise.all(Object.keys(jobs).map((name) => new Promise((resolve) => {
     const c = jobs[name]();
-    TEX_DATA[name] = c.toDataURL('image/png');
+    // Copie data: pour le rendu WebGL (recopiée dans chaque planche cuite) : WebP, 4 fois plus
+    // léger que le PNG et toujours transparent ; PNG si le navigateur ne sait pas l'encoder.
+    const webp = c.toDataURL('image/webp', 0.9);
+    TEX_DATA[name] = webp.startsWith('data:image/webp') ? webp : c.toDataURL('image/png');
     c.toBlob((b) => {
       c.width = c.height = 0; // libère la mémoire du canevas
       if (!b) { resolve(); return; }

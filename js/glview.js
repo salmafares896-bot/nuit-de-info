@@ -165,7 +165,7 @@ function solidColor(el, cs) {
 
 /* ─────────────────────────── Le moteur ─────────────────────────── */
 
-export function createGLView({ viewport, rig }) {
+export function createGLView({ viewport, rig, onLost }) {
   const canvas = document.createElement('canvas');
   canvas.className = 'gl-view';
   canvas.setAttribute('aria-hidden', 'true');
@@ -173,6 +173,17 @@ export function createGLView({ viewport, rig }) {
   const gl = canvas.getContext('webgl2', { antialias: true, alpha: false, powerPreference: 'high-performance' });
   if (!gl) return null;
   viewport.prepend(canvas);
+  // Taille définitive dès la création : redimensionner le canevas après la cuisson bloquait ~1,5 s.
+  { const dpr0 = Math.min(2, window.devicePixelRatio || 1); canvas.width = Math.round(window.innerWidth * dpr0); canvas.height = Math.round(window.innerHeight * dpr0); }
+  // Contexte perdu (pilote réinitialisé, appli mise en arrière-plan sur mobile…) : sans ce repli,
+  // le musée resterait noir. On rend la main au rendu CSS 3D, toujours présent dans le DOM.
+  canvas.addEventListener('webglcontextlost', (e) => {
+    e.preventDefault();
+    mode = 'css';
+    viewport.classList.remove('gl-on');
+    canvas.hidden = true;
+    if (onLost) onLost();
+  });
 
   // ── Programme ──
   const sh = (type, src) => {
@@ -218,6 +229,30 @@ export function createGLView({ viewport, rig }) {
     meshes.set(art, g);
     return g;
   }
+  // Les maillages (~400 000 sommets en tout, ~1 s de calcul) sont construits après l'ouverture,
+  // un objet par tâche, en commençant par ceux qui sont à l'écran : le démarrage ne les attend pas.
+  const meshQueue = [];
+  let meshTimer = 0;
+  function pumpMeshes() {
+    meshTimer = 0;
+    const art = meshQueue.shift();
+    if (art !== undefined && !meshes.has(art)) { mesh(art); requestDraw(); }
+    // Une image s'affiche entre deux objets (des tâches enchaînées sans pause figeaient l'écran).
+    if (meshQueue.length) meshTimer = requestAnimationFrame(() => setTimeout(pumpMeshes, 0));
+  }
+  function wantMesh(art, urgent) {
+    if (meshes.has(art)) return;
+    const i = meshQueue.indexOf(art);
+    if (i >= 0) { if (!urgent || i === 0) return; meshQueue.splice(i, 1); }
+    if (urgent) meshQueue.unshift(art); else meshQueue.push(art);
+    if (!meshTimer) meshTimer = requestAnimationFrame(() => setTimeout(pumpMeshes, 0));
+  }
+  /** Maillage s'il est prêt ; sinon il est mis en file (la vitrine reste vide un instant). */
+  function readyMesh(art) {
+    const g = meshes.get(art);
+    if (g === undefined) wantMesh(art, true);
+    return g || null;
+  }
   const aniso = gl.getExtension('EXT_texture_filter_anisotropic');
   const maxAniso = aniso ? Math.min(8, gl.getParameter(aniso.MAX_TEXTURE_MAX_ANISOTROPY_EXT)) : 0;
 
@@ -260,10 +295,49 @@ export function createGLView({ viewport, rig }) {
 .bk-anc { position: static !important; transform: none !important; display: block !important; width: auto !important; height: auto !important; margin: 0 !important; padding: 0 !important; border: 0 !important; background: none !important; box-shadow: none !important; opacity: 1 !important; visibility: visible !important; filter: none !important; }`;
   }
 
+  /** Images (textures, vue sur 2046) à embarquer dans une planche. Une planche SVG ne peut rien
+   *  charger : chaque image y est recopiée en entier et décodée à nouveau. Avant, chacune des
+   *  ~35 planches portait les 6 images (≈ 480 Ko) : c'était l'essentiel du temps de démarrage. */
+  function imageVars() {
+    const v = Object.entries(TEX_DATA).map(([k, url]) => [`--tx-${k}`, url]);
+    if (VISTA_DATA.scene) v.push(['--vista-scene', VISTA_DATA.scene], ['--vista-clouds', VISTA_DATA.clouds]);
+    // Sur la page, ces variables pointent vers des adresses blob: (plus légères) ; c'est elles que
+    // l'on retrouve dans les styles calculés. Dans une planche, on met la version data: équivalente.
+    const ds = document.documentElement.style;
+    return v.filter(([, url]) => url).map(([name, url]) => {
+      const live = (ds.getPropertyValue(name).match(/url\(["']?([^"')]+)/) || [])[1];
+      return { name, url, keys: live ? [live, url.slice(-48)] : [url.slice(-48)] };
+    });
+  }
+  /** Variables d'image réellement utilisées par une feuille (elle, ses enfants, ::before / ::after). */
+  function leafImages(leaf, vars) {
+    if (leaf.imgs) return leaf.imgs;
+    const used = new Set();
+    const look = (cs) => {
+      const bg = cs.backgroundImage;
+      if (bg && bg.includes('url(')) for (const x of vars) if (!used.has(x.name) && x.keys.some((k) => bg.includes(k))) used.add(x.name);
+    };
+    for (const n of [leaf.el, ...leaf.el.querySelectorAll('*')]) {
+      look(getComputedStyle(n));
+      look(getComputedStyle(n, '::before'));
+      look(getComputedStyle(n, '::after'));
+    }
+    leaf.imgs = used;
+    return used;
+  }
+  /** Feuille de style d'une planche : chaque image utilisée y est écrite une seule fois, dans ses
+   *  règles. (Passée par une variable CSS, la chaîne de ~200 Ko était recopiée et relue pour chaque
+   *  élément qui s'en sert : des centaines de fois par planche.) Les images inutilisées sont retirées. */
+  function pageCSS(page) {
+    const vars = imageVars();
+    const used = new Set();
+    for (const it of page.items) for (const n of leafImages(it.leaf, vars)) used.add(n);
+    const byName = new Map(vars.map((x) => [x.name, x.url]));
+    return cssText.replace(/var\((--(?:tx|vista)-[a-z]+)(?:\s*,\s*none)?\)/g, (m, name) =>
+      (used.has(name) && byName.has(name) ? `url("${byName.get(name)}")` : 'none'));
+  }
   function rootVars() {
     const v = [];
-    for (const [k, url] of Object.entries(TEX_DATA)) v.push(`--tx-${k}:url("${url}")`);
-    if (VISTA_DATA.scene) v.push(`--vista-scene:url("${VISTA_DATA.scene}")`, `--vista-clouds:url("${VISTA_DATA.clouds}")`);
     const ds = document.documentElement.style;
     for (const p of ds) if (p.startsWith('--') && !p.startsWith('--tx-') && !p.startsWith('--vista-')) v.push(`${p}:${ds.getPropertyValue(p)}`);
     return v.join(';').replace(/"/g, "'");
@@ -299,8 +373,9 @@ export function createGLView({ viewport, rig }) {
       const bw = it.leaf.w + 2 * it.leaf.pad, bh = it.leaf.h + 2 * it.leaf.pad;
       body += `<div class="bk-wrap" style="left:${it.x}px;top:${it.y}px;width:${it.sw}px;height:${it.sh}px"><div class="bk-scale" style="width:${bw}px;height:${bh}px;transform:scale(${it.s})">${ser.serializeToString(shell(it.leaf))}</div></div>`;
     }
-    const css = cssText.replace(/&/g, '&amp;').replace(/</g, '&lt;');
+    const css = pageCSS(page).replace(/&/g, '&amp;').replace(/</g, '&lt;');
     const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${page.w}" height="${page.h}"><foreignObject x="0" y="0" width="${page.w}" height="${page.h}"><div xmlns="http://www.w3.org/1999/xhtml" class="bk-root${flags}" style="${rootVars()};width:${page.w}px;height:${page.h}px"><style>${css}</style>${body}</div></foreignObject></svg>`;
+    // Adresse data: obligatoire : une image SVG blob: avec foreignObject « salit » le canevas (Chrome).
     const img = new Image();
     img.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
     await img.decode();
@@ -641,7 +716,7 @@ export function createGLView({ viewport, rig }) {
       for (const t of u.trans) trans.push(t);
     }
     // 1 bis. Objets des vitrines, éclairés (lumière du plafond, un peu vers les visiteurs).
-    const models = units.filter((u) => u.kind === 'pod' && u.order && u.spinM && !podHidden.has(u.seg) && mesh(u.art));
+    const models = units.filter((u) => u.kind === 'pod' && u.order && u.spinM && !podHidden.has(u.seg) && readyMesh(u.art));
     if (models.length) {
       gl.useProgram(mprog);
       gl.uniformMatrix4fv(mu.uView, false, view.toFloat32Array());
@@ -651,7 +726,7 @@ export function createGLView({ viewport, rig }) {
       gl.uniform3fv(mu.uUp, dir(0, -1, 0));
       gl.uniform1f(mu.uCut, 0.04);
       for (const u of models) {
-        const g = mesh(u.art);
+        const g = readyMesh(u.art);
         gl.uniformMatrix4fv(mu.uModel, false, u.spinM.toFloat32Array());
         gl.bindVertexArray(g.vao);
         gl.drawArrays(gl.TRIANGLES, 0, g.opN);
@@ -745,6 +820,7 @@ export function createGLView({ viewport, rig }) {
     },
     setMode(m) {
       mode = m;
+      if (m === 'gl') for (const u of units) if (u.kind === 'pod' && u.art) wantMesh(u.art, false);
       viewport.classList.toggle('gl-on', m === 'gl');
       canvas.hidden = m !== 'gl';
       requestDraw();

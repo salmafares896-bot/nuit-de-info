@@ -7,12 +7,26 @@ Projet réalisé pour la Nuit de l'Info.
 **Règle du projet** : aucune image, aucun son, aucune police, aucune bibliothèque téléchargés.
 Tout est dessiné (SVG, CSS, canevas) ou synthétisé (Web Audio) par le code.
 
-## Lancer en local
+## Pour le jury : ouvrir le musée
+
+| Système | Ce qu'il faut faire |
+|---|---|
+| **Windows** | double-cliquer sur **`LANCER-LE-MUSEE.bat`** (rien à installer) |
+| **macOS / Linux** | double-cliquer sur **`lancer-le-musee.command`** (ou `sh lancer-le-musee.command`) |
+
+Le musée s'ouvre tout seul dans le navigateur. Laisser la petite fenêtre noire ouverte
+pendant la visite, la fermer pour arrêter. Navigateur conseillé : Chrome, Edge ou Firefox.
+
+Pourquoi un lanceur ? Ouvert par un simple double-clic sur `index.html`, le navigateur
+bloque les modules JavaScript ; la page l'explique alors elle-même.
+
+## Lancer en local (développeurs)
 
 ```bash
 python -m http.server 8765
 ```
-puis ouvrir <http://localhost:8765>. (Les modules ES ne se chargent pas depuis `file://`.)
+puis ouvrir <http://localhost:8765>. Le lanceur Windows utilise un mini-serveur PowerShell
+(`outils/serveur.ps1`) ; celui de macOS / Linux prend Python 3, PHP, Ruby ou Node.
 
 ## Commandes
 
@@ -58,13 +72,26 @@ des bugs de texture : un calque CSS de plus de ~8 000 px n'est plus affiché.
 3. **Rendu** : quelques appels de dessin par image, tampon de profondeur, transparences triées.
 
 Le DOM reste en place mais invisible : ses boutons gardent le clic et le focus clavier.
-Le Mode Démolition repasse au rendu CSS le temps de la partie, puis la salle est recuite
-avec ses dégâts. Les vitrines ont leur propre unité, mise à jour pendant leurs animations.
+En Mode Démolition, seul le mur en jeu est affiché en HTML par-dessus le rendu WebGL ; à la
+sortie, la salle est recuite avec ses dégâts, par petites tranches, sans figer l'image. Les vitrines ont leur propre unité, mise à jour pendant leurs animations.
 Leurs objets sont de vrais maillages 3D construits par le code (`models.js` : boîtes arrondies,
 révolutions, tores, tubes), éclairés par un second shader (lumière du plafond, reflets, diodes).
 
 Si le navigateur ne sait pas « photographier » du HTML (Safari) ou n'a pas WebGL 2,
-le rendu CSS 3D d'origine est utilisé automatiquement.
+le rendu CSS 3D d'origine est utilisé automatiquement. Il prend aussi le relais en pleine
+visite si la carte graphique perd son contexte WebGL (pilote réinitialisé, mobile en veille).
+
+### Compatibilité
+
+| Navigateur | Rendu |
+|---|---|
+| Chrome, Edge, Opera, Brave (ordinateur et Android) | WebGL 2 |
+| Firefox | WebGL 2 si le test de démarrage réussit, sinon CSS 3D |
+| Safari (macOS, iPhone, iPad) et tous les navigateurs d'iOS | CSS 3D (repli automatique) |
+
+Navigateurs récents requis (modules ES, `inset`, `gap` en flexbox : 2021 et après).
+L'interface du bas d'écran tient compte des zones de sécurité des téléphones (encoche,
+barre d'accueil) et a été vérifiée de 360 × 640 à 1920 × 1080, en portrait et en paysage.
 
 ## Mise en ligne
 

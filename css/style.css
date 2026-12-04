@@ -1537,3 +1537,61 @@ html.hc .popover-note a { color: #ffff00; }
 .aim-dot::after { content: ""; position: absolute; left: 50%; top: 50%; width: 3px; height: 3px; margin: -1.5px 0 0 -1.5px; border-radius: 50%; background: #fff; }
 .aim-tip { position: absolute; left: 50%; bottom: 18px; transform: translateX(-50%); margin: 0; padding: 4px 10px; border-radius: 4px;
   background: rgba(20, 16, 12, .72); color: #f4ead6; font: 600 12px/1.3 var(--sans, system-ui, sans-serif); white-space: nowrap; }
+
+/* ═════════════════════════ Bas d'écran : placement sans chevauchement ═════════════════════════
+   Marges des écrans à encoche / barre d'accueil (iPhone, Android plein écran) : la page est en
+   viewport-fit=cover, donc l'interface du bas est décalée de la zone de sécurité. */
+:root { --sab: env(safe-area-inset-bottom, 0px); --sal: env(safe-area-inset-left, 0px); --sar: env(safe-area-inset-right, 0px); }
+.topbar { padding-left: calc(10px + var(--sal)); padding-right: calc(10px + var(--sar)); }
+.guide { bottom: calc(10px + var(--sab)); left: calc(10px + var(--sal)); }
+.walkpad { bottom: calc(10px + var(--sab)); }
+.minimap { bottom: calc(32px + var(--sab)); right: calc(10px + var(--sar)); }
+.ram { bottom: calc(8px + var(--sab)); right: calc(10px + var(--sar)); }
+.hud-help { bottom: calc(4px + var(--sab)); }
+
+/* Boutons Poing / Pied : ils tiennent dans la largeur du pavé (avant, « Pied » débordait). */
+.walkpad .pad--strike { min-width: 0; padding: 0 4px; letter-spacing: .04em; white-space: nowrap; }
+.walkpad .pad--strike kbd { margin-left: 4px; }
+
+/* Rappel des touches : centré, il passe sur deux lignes plutôt que sous le guide. */
+.walk-hint { width: max-content; max-width: max(200px, calc(100vw - 780px)); white-space: normal; text-align: center; line-height: 1.35; }
+
+/* Écrans moyens (900–1240 px) : le pavé passe à droite, au-dessus du mini-plan et de la RAM. */
+@media (max-width: 1240px) and (min-width: 900px) {
+  .walkpad { left: auto; right: calc(10px + var(--sar)); transform: none; bottom: calc(66px + var(--sab)); }
+}
+@media (max-width: 899px) {
+  .topbar { padding-left: calc(6px + var(--sal)); padding-right: calc(6px + var(--sar)); }
+  .guide { bottom: calc(6px + var(--sab)); left: calc(6px + var(--sal)); width: calc(100vw - 150px - var(--sal) - var(--sar)); }
+  .walkpad { right: calc(6px + var(--sar)); bottom: calc(34px + var(--sab)); }
+  .minimap { right: calc(6px + var(--sar)); bottom: calc(6px + var(--sab)); }
+  .ram { bottom: auto; right: auto; left: calc(6px + var(--sal)); }
+}
+/* Téléphone à l'horizontale : peu de hauteur, le pavé se resserre pour ne pas couvrir la vue. */
+@media (max-height: 480px) and (max-width: 999px) {
+  .walkpad { gap: 3px; grid-template-rows: 30px 30px auto auto auto auto; }
+  .walkpad .pad { height: 30px; }
+  .walkpad .pad[data-move="left"], .walkpad .pad[data-move="right"] { height: 63px; }
+  .walkpad .pad--turn, .walkpad .pad--jump { height: 24px; }
+  .walkpad .pad--strike { height: 26px; }
+  .bubble { max-height: 22vh; }
+}
+/* Le rappel de la visée souris s'affiche en haut : en bas, il passait sous le pavé. */
+.aim-tip { bottom: auto; top: 54px; }
+
+/* Mode Démolition : la palette reste au-dessus de l'aide (sur 2 lignes en écran étroit)
+   et de la barre d'accueil des téléphones ; breaker.js relit cette hauteur. */
+.rope { bottom: calc(26px + var(--sab)); }
+@media (max-width: 699px) {
+  .rope { bottom: calc(44px + var(--sab)); }
+  .hud-help { font-size: 10px; padding: 0 8px; }
+}
+/* L'indicateur RAM passait sur le tableau de bord du jeu, plus haut en écran étroit. */
+@media (max-width: 899px) { body.is-playing .ram { display: none; } }
+
+/* Aide affichée quand la page est ouverte directement depuis le fichier (file://). */
+.loader-help { max-width: 420px; margin: 4px auto 0; padding: 12px 16px; text-align: left; font-size: 14px; line-height: 1.5; color: #3b2f22; background: #fff8e6; border: 2px solid #3b2f22; }
+.loader-help[hidden] { display: none; }
+.loader-help p { margin: 0 0 6px; }
+.loader-help ul { margin: 0 0 6px; padding-left: 20px; }
+.loader-help code { font-weight: 700; }

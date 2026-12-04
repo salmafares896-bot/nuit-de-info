@@ -550,6 +550,14 @@ function applyCamera(bobY) {
 /* Rendu WebGL (glview.js) : actif si le navigateur le permet, sinon le rendu CSS 3D d'origine. */
 let glv = null;
 const glOn = () => glv !== null && glv.mode === 'gl';
+/** Contexte WebGL perdu : on continue la visite avec le rendu CSS 3D. */
+function onGLLost() {
+  if (!glv) return;
+  console.warn('Contexte WebGL perdu : rendu CSS 3D utilisé.');
+  glv.setMode('css');
+  glv = null;
+  if (!booting) { updateFloorTiles(true); applyCamera(0); }
+}
 
 function kick() {
   if (raf) return;
@@ -1652,7 +1660,7 @@ function exitBay(i) {
     const all = rebakeAllOnExit;
     rebakeAllOnExit = false;
     // Le mur reste affiché en HTML pendant la recuisson, puis WebGL le reprend : pas de trou.
-    glv.rebake(all ? SEGMENTS.map((_, k) => k) : segs).then(() => { if (demoBay < 0) { glv.setOverlay(null); applyCamera(0); } });
+    glv.rebake(all ? SEGMENTS.map((_, k) => k) : segs).then(() => { if (demoBay < 0 && glv) { glv.setOverlay(null); applyCamera(0); } });
   }
   const dmg = bayDamage[i];
   if (dmg > 0) {
@@ -1923,7 +1931,7 @@ function bindWalkpad() {
 function init() {
   rig = $('rig');
   buildWorld();
-  try { glv = createGLView({ viewport: $('viewport'), rig }); } catch { glv = null; }
+  try { glv = createGLView({ viewport: $('viewport'), rig, onLost: onGLLost }); } catch { glv = null; }
   buildPlan();
   mmDot = $('mmDot');
   mmArrow = $('mmArrow');
@@ -2048,6 +2056,7 @@ async function preloadAll() {
   const n = SEGMENTS.length + 2;
   let k = 0;
   const step = (label) => { k++; bar.style.transform = `scaleX(${Math.min(1, k / n)})`; txt.textContent = label; };
+  if ($('loaderHelp')) $('loaderHelp').hidden = true;   // les scripts tournent : l'aide « file:// » est inutile
   txt.textContent = 'Peinture des murs et du parquet';
   await Promise.all([initTextures(), vistaReady()]);
   step('Ouverture du labyrinthe');
@@ -2057,10 +2066,10 @@ async function preloadAll() {
     // WebGL : chaque salle est cuite une fois en textures ; ensuite plus rien à préparer.
     try {
       await glv.bakeAll(segEls, (s) => step(`Installation : ${SEGMENTS[s].name}`));
-      glv.setMode('gl');
+      if (glv) glv.setMode('gl');
     } catch (err) {
       console.warn('Rendu WebGL indisponible, rendu CSS 3D utilisé.', err);
-      glv.setMode('css');
+      if (glv) glv.setMode('css');
       glv = null;
     }
   }

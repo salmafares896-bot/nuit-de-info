@@ -34,8 +34,23 @@
       <div class="loader-track" aria-hidden="true"><span id="loaderBar"></span></div>
       <p class="loader-text" id="loaderText" aria-live="polite">Ouverture des portes</p>
       <button type="button" class="btn btn--gold loader-go" id="loaderGo" hidden>Entrer</button>
+      <div class="loader-help" id="loaderHelp" hidden>
+        <p><strong>Le musée doit être ouvert par son lanceur.</strong> Ouvert directement depuis le fichier, le navigateur bloque ses scripts.</p>
+        <ul>
+          <li>Windows : double-cliquez sur <code>LANCER-LE-MUSEE.bat</code></li>
+          <li>macOS / Linux : double-cliquez sur <code>lancer-le-musee.command</code></li>
+        </ul>
+        <p>Le musée s'ouvre alors tout seul dans le navigateur.</p>
+      </div>
     </div>
   </div>
+  <script>
+    // Ouvert en double-cliquant sur index.html (file://) : les modules ne se chargent pas.
+    if (location.protocol === 'file:') {
+      document.getElementById('loaderHelp').hidden = false;
+      document.getElementById('loaderText').textContent = 'Lancement à faire autrement';
+    }
+  </script>
 
   <!-- ═════════════ BARRE DU HAUT ═════════════ -->
   <header class="topbar" id="topbar">

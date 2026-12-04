@@ -152,7 +152,7 @@ export function createBreaker({ bays, secretOf, frameBay, exitBay, onBayDamage, 
   let bx1 = 0;
   let topLimit = 70;
   let floorY = 0;
-  let baseSpeed = 520;
+  let baseSpeed = 450;
   let padX = 0;
   let padPrev = 0;
   let padVel = 0;
@@ -226,7 +226,10 @@ export function createBreaker({ bays, secretOf, frameBay, exitBay, onBayDamage, 
     canvas.width = Math.round(vw * dpr);
     canvas.height = Math.round(vh * dpr);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    baseSpeed = Math.max(440, Math.min(760, vh * 0.78));
+    baseSpeed = Math.max(380, Math.min(650, vh * 0.66));   // ~15 % plus lente qu'avant : plus jouable
+    // La hauteur de la palette suit le CSS (zone de sécurité des téléphones, aide sur 2 lignes).
+    const b = rope.hidden ? NaN : parseFloat(getComputedStyle(rope).bottom);
+    if (b >= 0) ropeBottom = b;
     setPadWidth();
   }
 
@@ -236,7 +239,8 @@ export function createBreaker({ bays, secretOf, frameBay, exitBay, onBayDamage, 
     rope.style.width = `${padW}px`;
   }
 
-  const padY = () => vh - PADDLE_BOTTOM - PADDLE_H;
+  let ropeBottom = PADDLE_BOTTOM;
+  const padY = () => vh - ropeBottom - PADDLE_H;
 
   function resetBalls() {
     for (const b of balls) b.on = false;
@@ -249,7 +253,7 @@ export function createBreaker({ bays, secretOf, frameBay, exitBay, onBayDamage, 
   }
 
   function curSpeed() {
-    const ramp = 1 + Math.min(0.3, destroyedBay * 0.006);
+    const ramp = 1 + Math.min(0.25, destroyedBay * 0.005);
     return baseSpeed * ramp * (performance.now() < slowUntil ? 0.68 : 1);
   }
 
